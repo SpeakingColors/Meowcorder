@@ -318,8 +318,22 @@ static void testSpecPen()
     e.beginStroke ("noop"); const size_t steps = e.historySteps(); e.dropStroke (); CHECK (e.historySteps() == steps - 1);
 }
 
+static void testScopeMix()
+{
+    mc::Editor e; e.audio.sr = 48000.0; e.audio.resize (1000); for (size_t i = 0; i < 1000; ++i) e.audio.ch[0][i] = e.audio.ch[1][i] = 0.5f;
+    float g[mc::kMaxOpParams]; mc::defaultParams (mc::opGain, g); g[0] = -6.0206f;                              // half the level
+    e.setSelection (200, 400); CHECK (e.apply (mc::opGain, g, true, 1.f));                                    // everything: the selection is ignored
+    CHECK (std::fabs (e.audio.ch[0][0] - 0.25f) < 1e-4f && std::fabs (e.audio.ch[0][999] - 0.25f) < 1e-4f && e.selA == 200 && e.selB == 400);
+    e.undo (); e.setSelection (200, 400); CHECK (e.apply (mc::opGain, g, false, 0.5f));                       // selection only, half mixed in: 0.5 * 0.5 + 0.25 * 0.5
+    CHECK (std::fabs (e.audio.ch[0][300] - 0.375f) < 1e-4f && e.audio.ch[0][100] == 0.5f && e.audio.ch[0][500] == 0.5f);
+    e.undo (); CHECK (e.apply (mc::opGain, g, false, 0.f)); CHECK (std::fabs (e.audio.ch[0][300] - 0.5f) < 1e-6f);   // mix 0: unchanged
+    e.undo (); e.setSelection (200, 400); e.apply (mc::opGain, g, false, 0.5f); CHECK (e.repeatLast()); CHECK (std::fabs (e.audio.ch[0][300] - (0.375f * 0.5f + 0.1875f * 0.5f)) < 1e-4f);   // repeat keeps scope and mix
+    e.load (e.audio); float r[mc::kMaxOpParams]; mc::defaultParams (mc::opRate, r); r[0] = 12.0f; const size_t n = e.audio.frames();
+    e.setSelection (0, 500); CHECK (e.apply (mc::opRate, r, true, 0.3f)); CHECK (e.audio.frames() < n && e.selA == 0 && e.selB == 0);   // length-changing op on everything: whole sound, mix ignored
+}
+
 int main()
 {
-    testTable(); testAudio(); testWav(); testOps(); testEditor(); testRecorder(); testAnalysis(); testHistoryAndTempo(); testSpectral(); testDsp(); testPen(); testSpecPen();
+    testTable(); testAudio(); testWav(); testOps(); testEditor(); testRecorder(); testAnalysis(); testHistoryAndTempo(); testSpectral(); testDsp(); testPen(); testSpecPen(); testScopeMix();
     std::printf ("%d checks, %d failed\n", checks, failed); return failed ? 1 : 0;
 }

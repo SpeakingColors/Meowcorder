@@ -50,6 +50,7 @@ public:
     // ---- message thread only
     mc::Editor ed;
     float opParams[mc::opCount][mc::kMaxOpParams] = {};   // last used settings of every operation
+    bool opEverything = false; float opMix = 1.f;          // scope and mix of the process popups (everything: ignore the selection)
     int exportBits = 24;                                  // 16, 24 or 32 (float)
     int takeMode = takeAppend;
     int uiScalePercent = 100;

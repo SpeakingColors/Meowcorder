@@ -320,7 +320,7 @@ void MeowcorderProcessor::getStateInformation (juce::MemoryBlock& d)
 {
     auto st = apvts.copyState();
     st.setProperty ("exportBits", exportBits, nullptr); st.setProperty ("takeMode", takeMode, nullptr); st.setProperty ("uiScale", uiScalePercent, nullptr); st.setProperty ("startSel", startSel, nullptr); st.setProperty ("monoTakes", monoTakes, nullptr); st.setProperty ("infoBubbles", infoBubbles, nullptr);
-    st.setProperty ("syncOn", syncOn, nullptr); st.setProperty ("syncMode", syncMode, nullptr);
+    st.setProperty ("opEverything", opEverything, nullptr); st.setProperty ("opMix", (double) opMix, nullptr); st.setProperty ("syncOn", syncOn, nullptr); st.setProperty ("syncMode", syncMode, nullptr);
     st.setProperty ("version", 1, nullptr);
     if (auto xml = st.createXml()) copyXmlToBinary (*xml, d);
 }
@@ -334,6 +334,7 @@ void MeowcorderProcessor::setStateInformation (const void* data, int size)
     const int eb = (int) st.getProperty ("exportBits", 24); exportBits = (eb == 16 || eb == 24 || eb == 32) ? eb : 24;
     takeMode = juce::jlimit (0, 3, (int) st.getProperty ("takeMode", (int) takeAppend));
     uiScalePercent = juce::jlimit (50, 200, (int) st.getProperty ("uiScale", 100));
+    opEverything = (bool) st.getProperty ("opEverything", false); opMix = juce::jlimit (0.f, 1.f, (float) (double) st.getProperty ("opMix", 1.0));
     syncOn = (bool) st.getProperty ("syncOn", false); syncMode = juce::jlimit (0, 3, (int) st.getProperty ("syncMode", 0));
     startSel = juce::jlimit (0, 2, (int) st.getProperty ("startSel", 1)); monoTakes = (bool) st.getProperty ("monoTakes", false); infoBubbles = (bool) st.getProperty ("infoBubbles", true);
 }

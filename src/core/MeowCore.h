@@ -509,6 +509,16 @@ inline size_t applyOp (Audio& a, int op, size_t s, size_t e, const float* p)
     return e;
 }
 
+// Same, with a dry/wet mix (0..1). Operations that change the length ignore it: dry and wet would not line up.
+inline size_t applyOpMix (Audio& a, int op, size_t s, size_t e, const float* p, float mix)
+{
+    if (mix >= 0.999f || kOps[op].changesLength) return applyOp (a, op, s, e, p);
+    e = std::min (e, a.frames()); if (s >= e) return e; mix = std::max (0.f, mix);
+    const Audio dry = a.slice (s, e); const size_t ne = applyOp (a, op, s, e, p);
+    for (int c = 0; c < 2; ++c) for (size_t i = s; i < e && i < a.frames(); ++i) a.ch[c][i] = dry.ch[c][i - s] * (1.f - mix) + a.ch[c][i] * mix;
+    return ne;
+}
+
 // ---------- spectral editing: STFT, Hann window, 75 percent overlap (same maths as docs/mockups/engine.js) ----------
 constexpr int kSN = 2048, kSH = 512;
 struct SRegion { double t0, t1, f0, f1; };          // a box on the picture: frames (time) and Hz (height)
@@ -642,7 +652,7 @@ public:
     Audio audio; size_t selA = 0, selB = 0; // no selection when selA == selB: operations then use the whole sound
     size_t cursor = 0;                      // where Paste goes when nothing is selected; set by clicks, Cut and Delete
 
-    struct LastOp { int op = -1; float p[kMaxOpParams] = { 0 }; } last;
+    struct LastOp { int op = -1; float p[kMaxOpParams] = { 0 }; bool everything = false; float mix = 1.f; } last;
 
     void load (const Audio& a) { audio = a; selA = selB = 0; cursor = 0; undoStack.clear(); redoStack.clear(); histLabels.clear(); histPos = 0; last = LastOp(); }
     bool hasSelection() const { return selB > selA; }
@@ -651,14 +661,16 @@ public:
     size_t rangeStart() const { return hasSelection() ? selA : 0; }
     size_t rangeEnd() const { return hasSelection() ? selB : audio.frames(); }
 
-    bool apply (int op, const float* p)
+    // everything: ignore the selection. mix: how much of the processed sound is blended in (0..1, not used by operations that change the length).
+    bool apply (int op, const float* p, bool everything = false, float mix = 1.f)
     {
         if (op < 0 || op >= opCount || audio.frames() == 0) return false;
-        pushUndo (kOps[op].name); const size_t s = rangeStart(), e = rangeEnd(); const size_t ne = applyOp (audio, op, s, e, p);
-        if (hasSelection()) selB = ne; else if (kOps[op].changesLength) { selA = selB = 0; }
-        last.op = op; for (int i = 0; i < kMaxOpParams; ++i) last.p[i] = p[i]; return true;
+        const bool sel = hasSelection() && ! everything;
+        pushUndo (kOps[op].name); const size_t s = sel ? selA : 0, e = sel ? selB : audio.frames(); const size_t ne = applyOpMix (audio, op, s, e, p, mix);
+        if (sel) selB = ne; else if (kOps[op].changesLength) { selA = selB = 0; }
+        last.op = op; for (int i = 0; i < kMaxOpParams; ++i) last.p[i] = p[i]; last.everything = everything; last.mix = mix; return true;
     }
-    bool repeatLast() { return last.op >= 0 && apply (last.op, last.p); }
+    bool repeatLast() { return last.op >= 0 && apply (last.op, last.p, last.everything, last.mix); }
 
     bool canUndo() const { return !undoStack.empty(); }
     bool canRedo() const { return !redoStack.empty(); }

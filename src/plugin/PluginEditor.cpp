@@ -630,7 +630,17 @@ public:
         addAndMakeVisible (apply); addAndMakeVisible (cancel); addAndMakeVisible (preview); setWantsKeyboardFocus (true);
         preview.setTooltip ("Plays the result without changing the sound. Press again to stop."); preview.onClick = [this] { togglePreview(); };
         apply.onClick = [this] { proc.endPreview(); commit(); done (true); }; cancel.onClick = [this] { proc.endPreview(); done (false); };
-        setSize (600, 120 + 38 * std::max (1, info.nParams));
+        if (! info.changesLength)
+        {
+            mixLab.setText ("Mix", juce::dontSendNotification); mixLab.setFont (labelFont (16.f, true)); mixLab.setColour (juce::Label::textColourId, kInk); mixLab.setTooltip ("How much of the processed sound is mixed in. 100% is fully processed, 0% leaves the sound as it was."); addAndMakeVisible (mixLab);
+            mix.setSliderStyle (juce::Slider::LinearHorizontal); mix.setTextBoxStyle (juce::Slider::TextBoxRight, false, 70, 22); mix.setRange (0, 100, 1); mix.setValue (proc.opMix * 100.0, juce::dontSendNotification); mix.setDoubleClickReturnValue (true, 100.0); mix.setTextValueSuffix (" %");
+            mix.setColour (juce::Slider::trackColourId, kGreen); mix.setColour (juce::Slider::thumbColourId, kInk); mix.setColour (juce::Slider::backgroundColourId, kLine); mix.setColour (juce::Slider::textBoxTextColourId, kInk); mix.setColour (juce::Slider::textBoxOutlineColourId, kLine);
+            mix.setTooltip (mixLab.getTooltip()); addAndMakeVisible (mix);
+        }
+        for (auto* b : { &scopeSel, &scopeAll }) { b->setClickingTogglesState (false); addAndMakeVisible (*b); }
+        scopeSel.setButtonText (proc.ed.hasSelection() ? "Selection" : "Selection (none)"); scopeSel.setEnabled (proc.ed.hasSelection()); scopeSel.setTooltip ("The process works on the selected part."); scopeAll.setTooltip ("The process works on the whole sound, whatever is selected.");
+        scopeSel.onClick = [this] { proc.opEverything = false; syncScope(); }; scopeAll.onClick = [this] { proc.opEverything = true; syncScope(); }; syncScope();
+        setSize (600, 130 + 38 * (std::max (1, info.nParams) + (info.changesLength ? 0 : 1)));
     }
     void paint (juce::Graphics& g) override
     {
@@ -638,7 +648,6 @@ public:
         g.setColour (kPanel); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.f), 8.f); g.setColour (kBtnLine); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.f), 8.f, 1.f);
         g.setColour (kInk); g.setFont (titleFont (22.f)); g.drawText (mc::kOps[op].name, 20, 10, getWidth() - 40, 28, juce::Justification::centredLeft);
         g.setColour (kDim); g.setFont (labelFont (14.f)); g.drawFittedText (mc::kOps[op].tip, 20, 38, getWidth() - 40, 34, juce::Justification::topLeft, 2);
-        g.setColour (kDim); g.setFont (monoFont (11.f)); g.drawText (proc.ed.hasSelection() ? "Applies to the selection" : "Applies to the whole sound", 20, getHeight() - 34, 260, 20, juce::Justification::centredLeft);
     }
     void resized() override
     {
@@ -650,6 +659,8 @@ public:
             if (combos[i] != nullptr) combos[i]->setBounds (150, y, 200, 28);
             y += 38;
         }
+        if (! info.changesLength) { mixLab.setBounds (20, y, 130, 28); mix.setBounds (150, y, getWidth() - 170, 28); }
+        scopeSel.setBounds (20, getHeight() - 40, 150, 28); scopeAll.setBounds (174, getHeight() - 40, 100, 28);
         preview.setBounds (getWidth() - 304, getHeight() - 40, 96, 28); apply.setBounds (getWidth() - 200, getHeight() - 40, 88, 28); cancel.setBounds (getWidth() - 104, getHeight() - 40, 88, 28);
     }
     bool keyPressed (const juce::KeyPress& k) override
@@ -662,18 +673,20 @@ public:
     {
         if (proc.isPreviewing() && proc.isPlaying()) { proc.endPreview(); preview.setButtonText ("Preview"); return; }
         commit(); mc::Audio tmp = proc.ed.audio; if (tmp.frames() == 0) return;
-        const size_t s = proc.ed.rangeStart(), e = proc.ed.rangeEnd(); const size_t ne = mc::applyOp (tmp, op, s, e, proc.opParams[op]);
+        const bool sel = proc.ed.hasSelection() && ! proc.opEverything; const size_t s = sel ? proc.ed.selA : 0, e = sel ? proc.ed.selB : tmp.frames(); const size_t ne = mc::applyOpMix (tmp, op, s, e, proc.opParams[op], proc.opMix);
         proc.startPreview (tmp, s, ne); preview.setButtonText ("Stop");
     }
     void commit()
     {
         const auto& info = mc::kOps[op];
+        if (! info.changesLength) proc.opMix = (float) (mix.getValue() / 100.0);
         for (int i = 0; i < info.nParams; ++i) { if (sliders[i] != nullptr) proc.opParams[op][i] = (float) sliders[i]->getValue(); if (combos[i] != nullptr) proc.opParams[op][i] = (float) (combos[i]->getSelectedId() - 1); }
     }
 private:
     MeowcorderProcessor& proc; int op; std::function<void (bool)> done;
     std::vector<std::unique_ptr<juce::Component>> owned; juce::Label* labels[mc::kMaxOpParams] = {}; juce::Slider* sliders[mc::kMaxOpParams] = {}; juce::ComboBox* combos[mc::kMaxOpParams] = {};
-    juce::TextButton apply { "Apply" }, cancel { "Cancel" }, preview { "Preview" };
+    juce::TextButton apply { "Apply" }, cancel { "Cancel" }, preview { "Preview" }, scopeSel { "Selection" }, scopeAll { "Everything" }; juce::Slider mix; juce::Label mixLab;
+    void syncScope() { const bool all = proc.opEverything || ! proc.ed.hasSelection(); scopeSel.setColour (juce::TextButton::buttonColourId, ! all ? kGreen.withAlpha (0.35f) : kPanel); scopeAll.setColour (juce::TextButton::buttonColourId, all ? kGreen.withAlpha (0.35f) : kPanel); repaint(); }
 };
 } // namespace
 
@@ -914,7 +927,7 @@ public:
     double centreFrame() const { return wave.viewStart + wave.viewLen * 0.5; }
     void changed() { p.audioChanged(); wave.audioReplaced(); wave.dirtyPeaks(); overview.repaint(); ruler.repaint(); refresh(); }
 
-    void applyNow (int op) { if (p.ed.apply (op, p.opParams[op])) changed(); }
+    void applyNow (int op) { if (p.ed.apply (op, p.opParams[op], p.opEverything, p.opMix)) changed(); }
     void openPanel (int op)
     {
         if (panel) return;
@@ -1094,3 +1107,4 @@ void MeowcorderEditor::setScalePercent (int percent) { proc.uiScalePercent = juc
 
 void MeowcorderEditor::showView (int mode) { content->setViewMode (mode); }
 void MeowcorderEditor::showTogether (bool split) { content->setTogether (split); }
+void MeowcorderEditor::showProcess (int op) { content->openPanel (op); }

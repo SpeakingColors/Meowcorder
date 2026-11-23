@@ -27,6 +27,7 @@ int main (int argc, char** argv)
     if (argc > 2 && std::string (argv[2]) == "pitch") static_cast<MeowcorderEditor*> (ed.get())->showView (2);
     if (argc > 2 && (std::string (argv[2]) == "overlay" || std::string (argv[2]) == "split")) static_cast<MeowcorderEditor*> (ed.get())->showTogether (std::string (argv[2]) == "split");
     if (argc > 2 && std::string (argv[2]) == "spec") static_cast<MeowcorderEditor*> (ed.get())->showView (1);
+    if (argc > 2 && std::string (argv[2]) == "popup") { p.ed.setSelection ((size_t) (0.9 * 44100.0), (size_t) (2.1 * 44100.0)); static_cast<MeowcorderEditor*> (ed.get())->showProcess (mc::opGain); }
     ed->setVisible (true); ed->setBounds (0, 0, ed->getWidth(), ed->getHeight());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
