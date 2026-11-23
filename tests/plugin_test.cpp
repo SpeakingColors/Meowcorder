@@ -119,6 +119,22 @@ int main()
         p.stopPlayback();
     }
 
+    // 11. tempo sync: a click train at 120 bpm, the Tempo knob says 240 (no host here), so it must play twice as fast
+    {
+        MeowcorderProcessor s; s.prepareToPlay (48000.0, 480); mc::Audio a; a.sr = 48000.0; a.resize (48000 * 4);
+        for (int b = 0; b < 8; ++b) for (int i = 0; i < 600; ++i) a.ch[0][(size_t) (b * 24000 + i)] = a.ch[1][(size_t) (b * 24000 + i)] = 0.9f * std::exp (-i / 120.f) * (i % 2 ? 1.f : -1.f);
+        s.ed.load (a); s.audioChanged(); setParam (s, "monitor", 0.f); setParam (s, "tempo", 240.f);
+        CHECK (std::fabs (s.soundTempo() - 120.0) < 3.0);
+        s.syncOn = false; CHECK (s.syncRatio() == 1.0);
+        s.syncOn = true; const double r = s.syncRatio(); CHECK (r > 1.9 && r < 2.1);
+        s.ed.setCursor (0); s.play(); CHECK (s.isPlaying() && s.isPreviewing());
+        juce::AudioBuffer<float> o (2, 480); juce::MidiBuffer mm; float e = 0; double last = 0;
+        for (int k = 0; k < 100; ++k) { o.clear(); s.processBlock (o, mm); e += o.getMagnitude (0, 480); last = s.playheadFrames(); }       // 1 s of audio
+        CHECK (e > 0.1f); CHECK (last > 90000.0 && last < 102000.0);                                                                       // 1 s at double speed = 2 s of the original
+        s.stopPlayback(); s.audioChanged(); CHECK (s.playheadFrames() <= 48000.0 * 4.0);
+        s.syncOn = false; s.ed.setCursor (0); s.play(); CHECK (! s.isPreviewing());
+    }
+
     if (! fails) std::puts ("meowcorder_plugin_test: all passed");
     return fails ? 1 : 0;
 }

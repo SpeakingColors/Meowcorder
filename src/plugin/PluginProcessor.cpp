@@ -68,6 +68,7 @@ void MeowcorderProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::Mid
 {
     juce::ScopedNoDenormals nd;
     const int n = buf.getNumSamples(), chans = buf.getNumChannels(); if (n == 0 || chans == 0) return;
+    { double b = 0.0; if (auto* ph = getPlayHead()) if (auto pos = ph->getPosition()) if (auto bpm = pos->getBpm()) b = *bpm; hostBpmA.store (b); }   // 0 when the host gives no tempo
     const float* inL = buf.getReadPointer (0); const float* inR = chans > 1 ? buf.getReadPointer (1) : inL;
 
     float pl = 0.f, pr = 0.f;
@@ -167,7 +168,7 @@ void MeowcorderProcessor::publish()
 
 void MeowcorderProcessor::audioChanged()
 {
-    previewing.store (false);
+    previewing.store (false); playRatio.store (1.0);
     publish(); dirty = true; ++version;
     const double n = (double) ed.audio.frames(); if (playPos.load() > n) playPos.store (n);
 }
@@ -219,6 +220,13 @@ bool MeowcorderProcessor::grabLastSeconds()
     return true;
 }
 
+double MeowcorderProcessor::syncRatio() const
+{
+    if (! syncOn || ed.audio.frames() < 2 || ed.audio.frames() > (size_t) (ed.audio.sr * 120.0)) return 1.0;
+    const double sb = soundTempo(), hb = hostTempo(); if (sb <= 0.0 || hb <= 0.0) return 1.0;
+    const double r = hb / sb; return (r > 0.25 && r < 4.0 && std::fabs (r - 1.0) > 0.002) ? r : 1.0;
+}
+
 void MeowcorderProcessor::play()
 {
     endPreview();
@@ -226,6 +234,20 @@ void MeowcorderProcessor::play()
     const double n = (double) ed.audio.frames();
     const double start = ed.hasSelection() ? (double) ed.selA : (double) std::min (ed.cursor, ed.audio.frames() > 0 ? ed.audio.frames() - 1 : 0);
     const double end = ed.hasSelection() ? (double) ed.selB : n;
+    if (const double r = syncRatio(); r != 1.0)
+    {
+        mc::WarpOptions o; o.ratio = r; o.mode = syncMode; if (o.mode == 2) o.hits = mc::detectTransients (ed.audio, 0.5f);
+        auto s = std::make_shared<const mc::Audio> (mc::warpAudio (ed.audio, o));
+        if (s->frames() > 2)
+        {
+            { juce::SpinLock::ScopedLockType l (snapLock); snap = s; }
+            keepAlive.push_back (s); while (keepAlive.size() > 4) keepAlive.pop_front();
+            const double top = (double) s->frames();
+            playRatio.store (r); playStart.store (ed.hasSelection() ? std::min (top, start / r) : 0.0); playEnd.store (std::min (top, end / r)); playPos.store (std::min (top - 1.0, start / r));
+            previewing.store (true); playing.store (true); return;
+        }
+    }
+    playRatio.store (1.0);
     playStart.store (ed.hasSelection() ? start : 0.0); playEnd.store (end); playPos.store (start);
     playing.store (true);
 }
@@ -235,6 +257,7 @@ void MeowcorderProcessor::stopPlayback() { playing.store (false); }
 void MeowcorderProcessor::startPreview (const mc::Audio& processed, size_t from, size_t to)
 {
     if (processed.frames() < 2) return;
+    playRatio.store (1.0);
     auto s = std::make_shared<const mc::Audio> (processed);
     { juce::SpinLock::ScopedLockType l (snapLock); snap = s; }
     keepAlive.push_back (s); while (keepAlive.size() > 4) keepAlive.pop_front();
@@ -245,7 +268,7 @@ void MeowcorderProcessor::startPreview (const mc::Audio& processed, size_t from,
 void MeowcorderProcessor::endPreview()
 {
     if (! previewing.exchange (false)) return;
-    playing.store (false); publish();
+    playing.store (false); playRatio.store (1.0); publish();
 }
 
 void MeowcorderProcessor::toMono (mc::Audio& a)
@@ -297,6 +320,7 @@ void MeowcorderProcessor::getStateInformation (juce::MemoryBlock& d)
 {
     auto st = apvts.copyState();
     st.setProperty ("exportBits", exportBits, nullptr); st.setProperty ("takeMode", takeMode, nullptr); st.setProperty ("uiScale", uiScalePercent, nullptr); st.setProperty ("startSel", startSel, nullptr); st.setProperty ("monoTakes", monoTakes, nullptr); st.setProperty ("infoBubbles", infoBubbles, nullptr);
+    st.setProperty ("syncOn", syncOn, nullptr); st.setProperty ("syncMode", syncMode, nullptr);
     st.setProperty ("version", 1, nullptr);
     if (auto xml = st.createXml()) copyXmlToBinary (*xml, d);
 }
@@ -310,6 +334,7 @@ void MeowcorderProcessor::setStateInformation (const void* data, int size)
     const int eb = (int) st.getProperty ("exportBits", 24); exportBits = (eb == 16 || eb == 24 || eb == 32) ? eb : 24;
     takeMode = juce::jlimit (0, 3, (int) st.getProperty ("takeMode", (int) takeAppend));
     uiScalePercent = juce::jlimit (50, 200, (int) st.getProperty ("uiScale", 100));
+    syncOn = (bool) st.getProperty ("syncOn", false); syncMode = juce::jlimit (0, 3, (int) st.getProperty ("syncMode", 0));
     startSel = juce::jlimit (0, 2, (int) st.getProperty ("startSel", 1)); monoTakes = (bool) st.getProperty ("monoTakes", false); infoBubbles = (bool) st.getProperty ("infoBubbles", true);
 }
 

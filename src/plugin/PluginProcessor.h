@@ -73,8 +73,14 @@ public:
     void endPreview();                                                         // stops it and puts the real sound back for playback
     bool isPreviewing() const { return previewing.load(); }
     bool isPlaying() const { return playing.load(); }
-    double playheadFrames() const { return playPos.load(); }
-    void setPlayhead (double frames) { playPos.store (frames); }
+    double playheadFrames() const { return playPos.load() * playRatio.load(); }          // always in frames of the real sound, also while a tempo-synced copy plays
+    void setPlayhead (double frames) { playPos.store (frames / playRatio.load()); }
+    // Tempo sync: Play warps a copy of the sound to the host tempo (or the Tempo knob when the host gives none) using the chosen warp mode.
+    bool syncOn = false; int syncMode = 0;                // message thread; mode as in mc::WarpOptions
+    double hostTempo() const { const double b = hostBpmA.load(); return b > 20.0 ? b : (double) pTempo->load(); }
+    bool hostGivesTempo() const { return hostBpmA.load() > 20.0; }
+    double soundTempo() const { return mc::detectBpm (ed.audio); }
+    double syncRatio() const;                             // host tempo over the tempo of the sound, 1 when sync cannot be used
     bool loadFile (const juce::File&, juce::String& error);
     bool saveWav (const juce::File&, int bits, juce::String& error) const;
     bool saveWavRange (const juce::File&, size_t a, size_t b, int bits) const;
@@ -103,7 +109,7 @@ private:
     std::atomic<bool> countInActive { false }, countInArm { false }; std::atomic<double> countInPos { 0.0 }, countInTotal { 0.0 }, countInBeat { 0.0 };
     std::atomic<float>* pTempo = nullptr;
     std::atomic<bool> previewing { false };
-    std::atomic<bool> playing { false }; std::atomic<double> playPos { 0.0 }, playStart { 0.0 }, playEnd { 0.0 };
+    std::atomic<bool> playing { false }; std::atomic<double> playPos { 0.0 }, playStart { 0.0 }, playEnd { 0.0 }, playRatio { 1.0 }, hostBpmA { 0.0 };
     double hostSr = 48000.0; float liveAcc = 0.f; int liveCount = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MeowcorderProcessor)

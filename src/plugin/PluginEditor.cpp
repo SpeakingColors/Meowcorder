@@ -774,7 +774,8 @@ public:
             if (kind == 1) { b->setTooltip ("File format of Save: 16 bit, 24 bit or 32 bit float. Click to change."); b->onClick = [this] { showBitsMenu(); }; }
             else if (kind == 2) { b->setTooltip ("How positions are shown: time, seconds or samples. Click to change."); b->onClick = [this] { showUnitMenu(); }; }
             else if (std::string (c.n) == "warp") { b->setTooltip ("Change the speed and the pitch of the sound. Opens the warp panel."); b->onClick = [this] { openWarp(); }; }
-            else { b->setActive (false); b->setTooltip (std::string (c.n) == "ch" || std::string (c.n) == "sr" ? "Channels and sample rate of this sound." : std::string (c.n) == "bpm" ? "Tempo found in the hits of this sound." : kSoon); }
+            else if (std::string (c.n) == "sync") { b->setTooltip ("Free plays the sound at its own speed. Sync plays it at the tempo of the host (the Tempo knob when there is no host). Click to choose, and to pick the warp mode. Alt+S switches it."); b->onClick = [this] { showSyncMenu(); }; }
+            else { b->setActive (false); b->setTooltip (std::string (c.n) == "ch" || std::string (c.n) == "sr" ? "Channels and sample rate of this sound." : "Tempo found in the hits of this sound."); }
             addAndMakeVisible (*b); texts.push_back (std::move (b));
         }
         // header: UI size
@@ -882,6 +883,17 @@ public:
     }
     void doUndo() { p.ed.undo(); changed(); } void doRedo() { p.ed.redo(); changed(); }
     void doCut() { p.ed.cut(); changed(); } void doCopy() { p.ed.copy(); refresh(); } void doPaste() { p.ed.paste(); changed(); }
+    void showSyncMenu()
+    {
+        juce::PopupMenu m; m.addSectionHeader ("Tempo");
+        { juce::PopupMenu::Item a ("Free: plays at its own speed"); a.setTicked (! p.syncOn); a.setAction ([this] { p.syncOn = false; refresh(); }); m.addItem (a); }
+        { juce::PopupMenu::Item a (p.hostGivesTempo() ? "Sync to the host tempo" : "Sync to the Tempo knob (the host gives no tempo)"); a.setTicked (p.syncOn); a.setAction ([this] { p.syncOn = true; refresh(); }); m.addItem (a); }
+        m.addSeparator(); m.addSectionHeader ("Warp mode");
+        const char* modes[] = { "Stretch (pitch stays)", "Repitch (like tape)", "Beats (hits stay sharp)", "Texture (grains)" };
+        for (int i = 0; i < 4; ++i) { juce::PopupMenu::Item a (modes[i]); a.setTicked (p.syncMode == i); a.setAction ([this, i] { p.syncMode = i; }); m.addItem (a); }
+        m.addSeparator(); const double sb = bpmValue; m.addItem (sb > 0 ? "The sound is at " + juce::String (sb, 1) + " bpm, plays at " + juce::String (p.hostTempo(), 1) + " bpm" : juce::String ("No tempo found in this sound: sync does nothing"), false, false, nullptr);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (chips["sync"]));
+    }
     void nextFront() { const auto v = visLayers(); if (v.size() < 2) return; size_t i = 0; for (size_t q = 0; q < v.size(); ++q) if (v[q] == frontLayer()) i = q; viewMode = v[(i + 1) % v.size()]; applyLayers(); }
     void togglePen() { wave.pen = ! wave.pen; wave.repaint(); refresh(); }
     void doDelete() { p.ed.deleteSelection(); changed(); } void doCrop() { p.ed.cropToSelection(); wave.fit(); changed(); }
@@ -1007,7 +1019,7 @@ public:
         if (mods.isShiftDown() && ! ctrl && c == 'Q') { togglePen(); return true; }
         if (mods.isAltDown() && ! ctrl && ! mods.isShiftDown())
         {
-            if (c == 'W') { toggleLayer (0); return true; } if (c == 'G') { toggleLayer (1); return true; } if (c == 'K') { toggleLayer (2); return true; } if (c == 'N') { doNew(); return true; }
+            if (c == 'W') { toggleLayer (0); return true; } if (c == 'G') { toggleLayer (1); return true; } if (c == 'K') { toggleLayer (2); return true; } if (c == 'N') { doNew(); return true; } if (c == 'S') { p.syncOn = ! p.syncOn; refresh(); return true; }
             if (c == 'L' && combine) { splitLayout = ! splitLayout; applyLayers(); return true; } if (c == 'F' && combine) { nextFront(); return true; }
         }
         if (mods.isShiftDown() && ! ctrl)
@@ -1037,7 +1049,7 @@ private:
         byKey["vPen"]->setOn (wave.pen); for (int i = 0; i < 3; ++i) segBtns[i]->setOn (p.startSel == i); for (int i = 0; i < 3; ++i) if (tabBtns[i] != nullptr) tabBtns[i]->setOn (layerOn[i]); byKey["vComb"]->setOn (combine); for (size_t i = 0; i < toolBtns.size(); ++i) toolBtns[i]->setOn (spec.tool == (int) i);
         const char* takes[] = { "Replace", "Append", "Punch in", "Insert" }; takeBtn->label = takes[juce::jlimit (0, 3, p.takeMode)]; takeBtn->repaint();
         chips["ch"]->label = "Stereo"; chips["sr"]->label = juce::String (p.ed.audio.sr / 1000.0, p.ed.audio.sr == 44100.0 ? 1 : 0) + " kHz"; chips["bits"]->label = p.exportBits == 32 ? "32 bit float" : juce::String (p.exportBits) + " bit";
-        chips["unit"]->label = wave.unit == 0 ? "Time" : wave.unit == 1 ? "Seconds" : "Samples"; if (bpmKey != p.version) { bpmKey = p.version; bpmValue = mc::detectBpm (p.ed.audio); } chips["bpm"]->label = bpmValue > 0.f ? juce::String (bpmValue, 1) + " bpm" : juce::String ("no tempo"); chips["sync"]->label = "Free"; chips["warp"]->label = "Warp >";
+        chips["unit"]->label = wave.unit == 0 ? "Time" : wave.unit == 1 ? "Seconds" : "Samples"; if (bpmKey != p.version) { bpmKey = p.version; bpmValue = mc::detectBpm (p.ed.audio); } chips["bpm"]->label = bpmValue > 0.f ? juce::String (bpmValue, 1) + " bpm" : juce::String ("no tempo"); chips["sync"]->label = p.syncOn ? juce::String ("Sync ") + juce::String (p.hostTempo(), 0) : juce::String ("Free"); chips["warp"]->label = "Warp >";
         chips["scale"]->label = juce::String (p.uiScalePercent) + "%"; for (auto& kv : chips) kv.second->repaint();
         meters.thresholdDb = live.thresholdDb = p.apvts.getRawParameterValue ("threshold")->load(); meters.repaint(); live.repaint();
         if (p.isPlaying() || force) { wave.repaint(); if (spec.isVisible()) spec.repaint(); if (pitch.isVisible()) pitch.repaint(); }
