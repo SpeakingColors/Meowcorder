@@ -578,6 +578,22 @@ inline void spectralEdit (Audio& a, const std::vector<SRegion>& regions, bool cu
 }
 
 // Takes the piece of the picture inside the box (complex spectrum, both channels) so it can be pasted somewhere else.
+// Spectral pencil: adds a sine that glides from hz0 to hz1 over frames f0..f1 (both channels). fi/fo are fade in and out lengths in frames.
+// Returns the phase so the next piece continues without a click. Port of pencilTone() in the mockup.
+inline double pencilTone (Audio& a, double f0, double f1, double hz0, double hz1, double amp, double ph, long fi, long fo)
+{
+    const long s = std::max (0l, (long) std::floor (f0)), e = std::min ((long) a.frames(), (long) std::ceil (f1)), n = e - s; if (n <= 0) return ph;
+    const double w = 2 * 3.14159265358979323846 / a.sr;
+    for (long i = 0; i < n; ++i)
+    {
+        ph += w * (hz0 + (hz1 - hz0) * ((double) i / (double) n)); double g = amp;
+        if (fi && i < fi) g *= (double) i / (double) fi; if (fo && i >= n - fo) g *= (double) (n - i) / (double) fo;
+        const float v = (float) (std::sin (ph) * g);
+        for (int c = 0; c < 2; ++c) a.ch[c][(size_t) (s + i)] = std::max (-1.f, std::min (1.f, a.ch[c][(size_t) (s + i)] + v));
+    }
+    return std::fmod (ph, 2 * 3.14159265358979323846);
+}
+
 inline bool spectralCopy (const Audio& a, const SRegion& r, SpectralClip& clip)
 {
     if (a.frames() == 0) return false;
@@ -690,6 +706,11 @@ public:
     bool spectralCopy (const SRegion& r) { return mc::spectralCopy (audio, r, sclip); }
     bool spectralPaste (double atFrame, double destHz) { if (sclip.nf <= 0 || audio.frames() == 0) return false; pushUndo ("Spectral paste"); return mc::spectralPaste (audio, sclip, atFrame, destHz); }
     // Runs a change of the sound as one undo step, for the DSP that lives in MeowDsp.h (warp, pitch shift). fn (Audio&) may also move selA and selB.
+    // Spectral eraser and pencil: also one history step per stroke. dropStroke() takes the step back out when the stroke changed nothing.
+    bool beginStroke (const char* label) { if (audio.frames() == 0) return false; pushUndo (label); return true; }
+    void dropStroke() { if (undoStack.empty()) return; undoStack.pop_back(); if (! histLabels.empty()) histLabels.pop_back(); histPos = histLabels.size(); }
+    void eraseBoxes (const std::vector<SRegion>& r) { if (audio.frames() > 0 && ! r.empty()) mc::spectralEdit (audio, r, true, 0.0); }
+    double tonePiece (double f0, double f1, double hz0, double hz1, double amp, double ph, long fi, long fo) { return mc::pencilTone (audio, f0, f1, hz0, hz1, amp, ph, fi, fo); }
     // Waveform pencil: one stroke is one history step. beginPen() once, then pen() for every mouse move, with the last point and the new one.
     // Samples between the two points are set on a straight line (so a fast drag leaves no gaps), values stay inside -1..1.
     bool beginPen() { if (audio.frames() == 0) return false; pushUndo ("Pencil"); return true; }

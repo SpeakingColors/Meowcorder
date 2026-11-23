@@ -303,8 +303,23 @@ static void testPen()
     mc::Editor empty; CHECK (! empty.beginPen()); empty.pen (0, 0, 1.f, 5, 1.f);
 }
 
+static void testSpecPen()
+{
+    mc::Editor e; e.audio.sr = 48000.0; e.audio.resize (48000);
+    CHECK (e.beginStroke ("Pencil (spectral)"));
+    const double ph = e.tonePiece (0, 24000, 1000, 1000, 0.5, 0.0, 100, 100);
+    CHECK (ph >= 0 && ph < 6.2832); CHECK (e.audio.peak (0, 48000) <= 0.5001f && e.audio.peak (0, 48000) > 0.45f);
+    CHECK (e.audio.ch[0][30000] == 0.f && e.audio.ch[0][0] == 0.f);                                   // nothing outside the piece, fade in starts at zero
+    CHECK (e.audio.ch[0][5000] == e.audio.ch[1][5000]);
+    const float before = e.audio.peak (4000, 12000);
+    e.beginStroke ("Spectral eraser"); e.eraseBoxes ({ { 3000, 14000, 800, 1200 } });                  // the eraser takes the tone out of that box
+    CHECK (e.audio.peak (6000, 12000) < before * 0.1f); CHECK (e.audio.peak (16000, 23000) > 0.4f);
+    e.undo (); CHECK (std::fabs (e.audio.peak (4000, 12000) - before) < 1e-6f);                       // one undo for the eraser stroke
+    e.beginStroke ("noop"); const size_t steps = e.historySteps(); e.dropStroke (); CHECK (e.historySteps() == steps - 1);
+}
+
 int main()
 {
-    testTable(); testAudio(); testWav(); testOps(); testEditor(); testRecorder(); testAnalysis(); testHistoryAndTempo(); testSpectral(); testDsp(); testPen();
+    testTable(); testAudio(); testWav(); testOps(); testEditor(); testRecorder(); testAnalysis(); testHistoryAndTempo(); testSpectral(); testDsp(); testPen(); testSpecPen();
     std::printf ("%d checks, %d failed\n", checks, failed); return failed ? 1 : 0;
 }

@@ -364,9 +364,10 @@ private:
 class SpecView : public juce::Component
 {
 public:
-    enum Tool { toolMouse, toolSelect, toolScissors, toolCutter, toolCopy, toolPaste, toolAmp };
+    enum Tool { toolMouse, toolSelect, toolScissors, toolCutter, toolEraser, toolCopy, toolPaste, toolAmp, toolPencil, toolCount };
     SpecView (MeowcorderProcessor& p, WaveView& w, std::function<void()> edited, std::function<void()> changed) : proc (p), wave (w), onEdited (std::move (edited)), onChange (std::move (changed)) {}
-    int tool = toolMouse; double ampDb = 6.0; bool hasBox = false; mc::SRegion box { 0, 0, 20, 20 }; std::function<void (int)> setToolBack;
+    int tool = toolMouse; double ampDb = 6.0; int brush = 12; double penDb = -18.0;   // brush: half size in pixels, penDb: level of the drawn tone
+     bool hasBox = false; mc::SRegion box { 0, 0, 20, 20 }; std::function<void (int)> setToolBack;
 
     static juce::Colour palette (float db)
     {
@@ -391,7 +392,8 @@ public:
         if (proc.ed.hasSelection()) { const int x0 = wave.xAt ((double) proc.ed.selA), x1 = wave.xAt ((double) proc.ed.selB); g.setColour (kPink.withAlpha (0.14f)); g.fillRect (x0, 0, std::max (1, x1 - x0), h); g.setColour (kPink); g.drawVerticalLine (x0, 0.f, (float) h); g.drawVerticalLine (x1, 0.f, (float) h); }
         else { g.setColour (kInk.withAlpha (0.8f)); g.drawVerticalLine (wave.xAt ((double) proc.ed.cursor), 0.f, (float) h); }
         if (hasBox) drawBox (g, box, kBlue, kBlue.withAlpha (0.13f), true);
-        if (dragging && tool >= toolSelect && tool != toolPaste) { auto b = dragBox(); if (tool == toolScissors) { b.f0 = 20; b.f1 = fMax(); } drawBox (g, b, tool == toolCutter || tool == toolScissors ? kPink : (tool == toolAmp ? kYellow : kBlue), juce::Colour (0x1cffffff), false); }
+        if (tool == toolEraser && dragging) { g.setColour (kPink); g.drawRect (juce::Rectangle<int> (p1.x - brush, p1.y - brush, brush * 2, brush * 2), 1); }
+        if (dragging && tool >= toolSelect && tool != toolPaste && tool != toolEraser && tool != toolPencil) { auto b = dragBox(); if (tool == toolScissors) { b.f0 = 20; b.f1 = fMax(); } drawBox (g, b, tool == toolCutter || tool == toolScissors ? kPink : (tool == toolAmp ? kYellow : kBlue), juce::Colour (0x1cffffff), false); }
         if (proc.isPlaying()) { const int x = wave.xAt (proc.playheadFrames()); if (x >= 0 && x < w) { g.setColour (kYellow); g.drawVerticalLine (x, 0.f, (float) h); } }
     }
     void mouseDown (const juce::MouseEvent& e) override
@@ -399,17 +401,23 @@ public:
         if (proc.ed.audio.frames() == 0) return; if (auto* top = getParentComponent()) top->grabKeyboardFocus();
         p0 = e.getPosition(); p1 = p0; dragging = true;
         if (tool == toolMouse) { const size_t f = (size_t) juce::jlimit (0.0, wave.frames(), wave.frameAt (e.x)); anchor = f; proc.ed.setCursor (f); if (proc.isPlaying()) proc.setPlayhead ((double) f); onChange(); }
+        if (tool == toolEraser && proc.ed.beginStroke ("Spectral eraser")) { strokeOpen = true; strokeDid = false; lastBrush = p0; paintBrush (p0, true); }
+        if (tool == toolPencil && proc.ed.beginStroke ("Pencil (spectral)")) { strokeOpen = true; strokeDid = false; pf = wave.frameAt (e.x); phz = hzAtY (e.y); pph = 0; pn = 0; }
         repaint();
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (! dragging) return; p1 = e.getPosition();
+        if (tool == toolEraser && strokeOpen) { if (std::hypot ((double) (p1.x - lastBrush.x), (double) (p1.y - lastBrush.y)) >= brush / 2.0) { lastBrush = p1; paintBrush (p1, false); } repaint(); return; }
+        if (tool == toolPencil && strokeOpen) { penMove (wave.frameAt (e.x), hzAtY (e.y)); repaint(); return; }
         if (tool == toolMouse && e.getDistanceFromDragStart() > 3) { const size_t f = (size_t) juce::jlimit (0.0, wave.frames(), wave.frameAt (e.x)); proc.ed.setSelection (anchor, f); onChange(); }
         repaint();
     }
     void mouseUp (const juce::MouseEvent& e) override
     {
-        if (! dragging) return; dragging = false; p1 = e.getPosition(); const bool tiny = std::abs (p1.x - p0.x) < 4 || std::abs (p1.y - p0.y) < 4; auto b = dragBox();
+        if (! dragging) return; dragging = false; p1 = e.getPosition();
+        if (strokeOpen) { strokeOpen = false; if (tool == toolPencil) penEnd(); if (strokeDid) { cacheKey = ~0ull; onEdited(); } else proc.ed.dropStroke(); repaint(); onChange(); return; }
+        const bool tiny = std::abs (p1.x - p0.x) < 4 || std::abs (p1.y - p0.y) < 4; auto b = dragBox();
         switch (tool)
         {
             case toolSelect: if (tiny) hasBox = false; else { hasBox = true; box = b; } break;
@@ -424,6 +432,25 @@ public:
     }
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { wave.mouseWheelMove (e, w); }
 private:
+    int penFade() const { return (int) std::lround (0.003 * proc.ed.audio.sr); }
+    void touch (bool force) { const auto now = juce::Time::getMillisecondCounter(); if (force || now - lastTouch > 70) { lastTouch = now; cacheKey = ~0ull; } }   // the picture follows the pen about 14 times a second
+    void paintBrush (juce::Point<int> p, bool force)
+    {
+        const double fpp = wave.viewLen / std::max (1, getWidth()), c = wave.frameAt (p.x);
+        proc.ed.eraseBoxes ({ { c - brush * fpp, c + brush * fpp, hzAtY (p.y + brush), hzAtY (p.y - brush) } }); strokeDid = true; touch (force);
+    }
+    // Pencil: a tone follows the mouse. Moving right adds a piece; moving back more than 3 pixels ends the tone and starts a new one.
+    void penMove (double f, double hz)
+    {
+        const double fpp = wave.viewLen / std::max (1, getWidth()), amp = std::pow (10.0, penDb / 20.0);
+        if (f > pf) { pph = proc.ed.tonePiece (pf, f, phz, hz, amp, pph, pn <= 0 ? (long) std::min ((double) penFade(), f - pf) : 0, 0); pn += f - pf; pf = f; phz = hz; strokeDid = true; touch (false); }
+        else if (f < pf - 3 * fpp) { penTail(); pf = f; phz = hz; pn = 0; pph = 0; touch (false); }
+    }
+    void penTail() { if (pn > 0) { proc.ed.tonePiece (pf, pf + penFade(), phz, phz, std::pow (10.0, penDb / 20.0), pph, 0, penFade()); strokeDid = true; } }
+    void penEnd()
+    {
+        if (pn <= 0) { const double n = std::round (0.06 * proc.ed.audio.sr); proc.ed.tonePiece (pf, pf + n, phz, phz, std::pow (10.0, penDb / 20.0), 0, penFade(), penFade()); strokeDid = true; } else penTail();
+    }
     mc::SRegion dragBox() const
     {
         const double ta = wave.frameAt (p0.x), tb = wave.frameAt (p1.x), ha = hzAtY (p0.y), hb = hzAtY (p1.y);
@@ -451,6 +478,7 @@ private:
         }
     }
     MeowcorderProcessor& proc; WaveView& wave; std::function<void()> onEdited, onChange; juce::Image img; uint64_t cacheKey = ~0ull;
+    bool strokeOpen = false, strokeDid = false; juce::Point<int> lastBrush; double pf = 0, phz = 0, pph = 0, pn = 0; juce::uint32 lastTouch = 0;
     juce::Point<int> p0, p1; bool dragging = false; size_t anchor = 0;
 };
 
@@ -727,12 +755,12 @@ public:
                 b->onClick = [this, i] { setViewMode (i); };
                 addAndMakeVisible (*b); texts.push_back (std::move (b));
             }
-            const char* tn[] = { "Mouse", "Select", "Scissors", "Cutter", "Copy", "Paste", "Amp" };
+            const char* tn[] = { "Mouse", "Select", "Scissors", "Cutter", "Eraser", "Copy", "Paste", "Amp", "Pencil" };
             const char* tt[] = { "Click for the cursor, drag to select a time range.", "Drag a box over time and frequency. Use Cutter, Amp or Copy on the box from the Spectral menu.", "Drag across time: that slice is cut out and the gap closes.",
-                                 "Drag a box: the sound inside it is removed, the length stays.", "Drag a box to copy that piece, then click with Paste where it should land.", "Click where the copied piece should go. Left edge is time, height is frequency.", "Drag a box: it gets the level change set in the Spectral menu." };
-            int x = 352; for (int i = 0; i < 7; ++i)
+                                 "Drag a box: the sound inside it is removed, the length stays.", "Paint over the picture: the sound under the brush is removed, the length stays. Brush size is in the Spectral menu.", "Drag a box to copy that piece, then click with Paste where it should land.", "Click where the copied piece should go. Left edge is time, height is frequency.", "Drag a box: it gets the level change set in the Spectral menu.", "Draw a tone: drag to the right, the height is the pitch. A click makes a short beep. Level is in the Spectral menu." };
+            int x = 352; for (int i = 0; i < SpecView::toolCount; ++i)
             {
-                auto b = std::make_unique<TextBtn> (tn[i], TextBtn::tab); const int wd = 58; b->setBounds (x, 310, wd, 21); x += wd + 2; b->setTooltip (tt[i]); const int t = i; b->onClick = [this, t] { spec.setTool (t); toolHint = toolHints[t]; refresh(); };
+                auto b = std::make_unique<TextBtn> (tn[i], TextBtn::tab); const int wd = 46; b->setBounds (x, 310, wd, 21); x += wd + 1; b->setTooltip (tt[i]); const int t = i; b->onClick = [this, t] { spec.setTool (t); toolHint = toolHints[t]; refresh(); };
                 b->setVisible (false); addChildComponent (*b); toolBtns.push_back (std::move (b)); toolHints[i] = tt[i];
             }
             spec.setToolBack = [this] (int) { refresh(); };
@@ -783,14 +811,14 @@ public:
         seg ("Selection", p.ed.hasSelection() ? fmtPos ((double) p.ed.selA, sr, wave.unit) + " to " + fmtPos ((double) p.ed.selB, sr, wave.unit) + " (" + fmtPos ((double) (p.ed.selB - p.ed.selA), sr, wave.unit) + ")" : "none, operations use everything");
         seg ("Cursor", fmtPos ((double) p.ed.cursor, sr, wave.unit)); seg ("Peak", fmtDb (a.peak (0, a.frames())) + " dBFS");
         g.setColour (kDim); g.setFont (labelFont (12.f)); g.drawText ("VIEW", 43, 311, 40, 18, juce::Justification::centredLeft);
-        if (viewMode == 1) { g.setFont (labelFont (12.5f)); g.drawText (toolHint, 770, 309, 430, 22, juce::Justification::centredLeft); }
+        if (viewMode == 1) { g.setFont (labelFont (12.5f)); g.drawText (toolHint, 790, 309, 410, 22, juce::Justification::centredLeft); }
     }
 
     // ---- actions
     void setViewMode (int m)
     {
         viewMode = m; wave.setVisible (m == 0); spec.setVisible (m == 1); pitch.setVisible (m == 2); for (auto& b : toolBtns) b->setVisible (m == 1);
-        if (m == 1) toolHint = toolHints[juce::jlimit (0, 6, spec.tool)]; repaint (juce::Rectangle<int> (55, 300, 1155, 40)); refresh();
+        if (m == 1) toolHint = toolHints[juce::jlimit (0, (int) SpecView::toolCount - 1, spec.tool)]; repaint (juce::Rectangle<int> (55, 300, 1155, 40)); refresh();
     }
     void openWarp()
     {
@@ -875,10 +903,14 @@ public:
             case 4:
             {
                 item (m, viewMode == 1 ? "Show the waveform" : "Show the spectral view", "", true, [this] { setViewMode (viewMode == 1 ? 0 : 1); }); m.addSeparator();
-                const char* tn[] = { "Mouse", "Select box", "Scissors", "Cutter", "Copy", "Paste", "Amp" };
-                for (int i = 0; i < 7; ++i) { juce::PopupMenu::Item it (tn[i]); it.setTicked (spec.tool == i); it.setEnabled (hasA); it.setAction ([this, i] { setViewMode (1); spec.setTool (i); toolHint = toolHints[i]; refresh(); }); m.addItem (it); }
+                const char* tn[] = { "Mouse", "Select box", "Scissors", "Cutter", "Eraser", "Copy", "Paste", "Amp", "Pencil" };
+                for (int i = 0; i < SpecView::toolCount; ++i) { juce::PopupMenu::Item it (tn[i]); it.setTicked (spec.tool == i); it.setEnabled (hasA); it.setAction ([this, i] { setViewMode (1); spec.setTool (i); toolHint = toolHints[i]; refresh(); }); m.addItem (it); }
                 m.addSeparator(); juce::PopupMenu amp; for (int db : { -24, -12, -6, 3, 6, 12 }) { juce::PopupMenu::Item it (juce::String (db > 0 ? "+" : "") + juce::String (db) + " dB"); it.setTicked ((int) spec.ampDb == db); it.setAction ([this, db] { spec.ampDb = db; }); amp.addItem (it); }
-                m.addSubMenu ("Amp level", amp); m.addSeparator();
+                m.addSubMenu ("Amp level", amp);
+                juce::PopupMenu br; for (auto bv : { std::pair<const char*, int> { "Small", 6 }, { "Medium", 12 }, { "Large", 24 } }) { juce::PopupMenu::Item it (bv.first); it.setTicked (spec.brush == bv.second); const int v = bv.second; it.setAction ([this, v] { spec.brush = v; }); br.addItem (it); }
+                m.addSubMenu ("Eraser brush", br);
+                juce::PopupMenu pl; for (int db : { -36, -30, -24, -18, -12, -6 }) { juce::PopupMenu::Item it (juce::String (db) + " dB"); it.setTicked ((int) spec.penDb == db); it.setAction ([this, db] { spec.penDb = db; }); pl.addItem (it); }
+                m.addSubMenu ("Pencil level", pl); m.addSeparator();
                 item (m, "Cut the box", "", spec.hasBox, [this] { spec.applyBox (true); }); item (m, "Amp the box", "", spec.hasBox, [this] { spec.applyBox (false); }); item (m, "Copy the box", "", spec.hasBox, [this] { spec.copyBox(); });
                 break;
             }
@@ -984,7 +1016,7 @@ private:
     bool ready = false; uint64_t bpmKey = 0; float bpmValue = 0.f;
     MeowcorderEditor& editor; MeowcorderProcessor& p;
     WaveView wave; SpecView spec; PitchView pitch; Meters meters; LiveStrip live; Ruler ruler; Overview overview; int viewMode = 0;
-    std::vector<std::unique_ptr<TextBtn>> toolBtns; TextBtn* tabBtns[3] = {}; juce::String toolHint; juce::String toolHints[7];
+    std::vector<std::unique_ptr<TextBtn>> toolBtns; TextBtn* tabBtns[3] = {}; juce::String toolHint; juce::String toolHints[SpecView::toolCount];
     std::vector<std::unique_ptr<IconButton>> icons; std::vector<std::unique_ptr<TextBtn>> texts; std::map<juce::String, IconButton*> byKey; std::map<juce::String, TextBtn*> chips;
     IconButton* opButtons[mc::opCount] = {}; TextBtn* segBtns[3] = {}; std::unique_ptr<TextBtn> takeBtn; std::unique_ptr<Knob> knobs[3]; juce::Rectangle<int> valueRects[3];
     std::unique_ptr<OpPanel> panel; std::unique_ptr<WarpPanel> warpPanel; std::unique_ptr<juce::FileChooser> chooser; std::unique_ptr<juce::TooltipWindow> tips;
