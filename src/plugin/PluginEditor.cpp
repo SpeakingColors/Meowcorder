@@ -203,7 +203,7 @@ class WaveView : public juce::Component
 {
 public:
     WaveView (MeowcorderProcessor& p, std::function<void()> changed) : proc (p), onChange (std::move (changed)) {}
-    int unit = 0; bool snapZero = false; std::function<void()> onZoom; bool bottom = true;   // bottom: paints its own background; views on top of it stay see-through
+    int unit = 0; bool snapZero = false; std::function<void()> onZoom; bool showHits = true; bool bottom = true;   // bottom: paints its own background; views on top of it stay see-through
     // Pencil: draws single samples. Only works zoomed in far enough that one sample is at least half a pixel wide.
     bool pen = false;
     bool penUsable() const { return viewLen / std::max (1, getWidth()) <= 2.0; }
@@ -248,7 +248,7 @@ public:
         }
         if (transientsKey != proc.version) { trans = mc::detectTransients (a, 0.5f); transientsKey = proc.version; }
         g.setColour (kOrange);
-        for (auto t : trans) { const int x = xAt ((double) t); if (x >= 0 && x < w) g.fillRect (x, 0, 1, 8); }
+        if (showHits) for (auto t : trans) { const int x = xAt ((double) t); if (x >= 0 && x < w) g.fillRect (x, 0, 1, 8); }
         if (proc.ed.hasSelection())
         {
             const int x0 = xAt ((double) proc.ed.selA), x1 = xAt ((double) proc.ed.selB);
@@ -545,6 +545,56 @@ private:
 };
 
 // Warp and transpose: speed with four ways to do it, pitch, fine tune and formants. Preview plays the result, Apply writes it into the sound.
+// Settings page: a few switches and the rules of the three ways to start playback.
+class SettingsPanel : public juce::Component
+{
+public:
+    SettingsPanel (MeowcorderProcessor& p, std::function<void()> resetSize, std::function<void()> finished) : proc (p), reset (std::move (resetSize)), done (std::move (finished))
+    {
+        struct T { const char* text; const char* tip; bool* v; };
+        const T ts[] = { { "Info bubbles (after 0.6 seconds)", "Short help when the mouse rests on a button.", &proc.infoBubbles }, { "Power saving (slower drawing)", "Redraws the window less often. Use it on a slow computer.", &proc.powerSave },
+                         { "Mark hits (orange ticks) on the waveform", "Small orange ticks where the sound has a hit.", &proc.showHits }, { "Dither when saving a 16 bit file", "Adds a little noise before rounding so quiet parts stay smooth.", &proc.ditherSave } };
+        for (int i = 0; i < 4; ++i)
+        {
+            auto b = std::make_unique<juce::ToggleButton> (ts[i].text); b->setToggleState (*ts[i].v, juce::dontSendNotification); b->setTooltip (ts[i].tip); b->setColour (juce::ToggleButton::textColourId, kInk); b->setColour (juce::ToggleButton::tickColourId, kGreen);
+            bool* flag = ts[i].v; auto* raw = b.get(); b->onClick = [flag, raw] { *flag = raw->getToggleState(); }; addAndMakeVisible (*b); toggles.push_back (std::move (b));
+        }
+        const char* names[] = { "Play button", "Space bar", "Shift + Space" };
+        for (int i = 0; i < 3; ++i)
+        {
+            auto l = std::make_unique<juce::Label> (juce::String(), names[i]); l->setFont (labelFont (16.f, true)); l->setColour (juce::Label::textColourId, kInk); addAndMakeVisible (*l); labels.push_back (std::move (l));
+            startBox[i].addItemList ({ "From the cursor or selection", "From the very start", "From where it stopped last" }, 1); startBox[i].setSelectedId (proc.playStartRule[i] + 1, juce::dontSendNotification);
+            againBox[i].addItemList ({ "Stops", "Pauses, the next press continues", "Starts over" }, 1); againBox[i].setSelectedId (proc.playAgainRule[i] + 1, juce::dontSendNotification);
+            startBox[i].setTooltip ("Where playback starts."); againBox[i].setTooltip ("What pressing it again while it plays does.");
+            addAndMakeVisible (startBox[i]); addAndMakeVisible (againBox[i]);
+        }
+        addAndMakeVisible (close); addAndMakeVisible (resetBtn); setWantsKeyboardFocus (true);
+        resetBtn.setTooltip ("Sets the window back to 100%."); resetBtn.onClick = [this] { reset(); };
+        close.onClick = [this] { finish(); }; setSize (640, 440);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (getLocalBounds().toFloat().translated (0, 4), 8.f);
+        g.setColour (kPanel); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.f), 8.f); g.setColour (kBtnLine); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.f), 8.f, 1.f);
+        g.setColour (kInk); g.setFont (titleFont (22.f)); g.drawText ("Settings", 20, 10, getWidth() - 40, 28, juce::Justification::centredLeft);
+        g.setColour (kInk); g.setFont (titleFont (17.f)); g.drawText ("Play keys", 20, 176, 200, 22, juce::Justification::centredLeft);
+        g.setColour (kDim); g.setFont (labelFont (13.5f)); g.drawFittedText ("Each way of starting playback has its own rule: where it starts, and what it does when you press it again while it plays.", 20, 198, getWidth() - 40, 34, juce::Justification::topLeft, 2);
+        g.setFont (monoFont (11.f)); g.drawText ("Starts", 150, 236, 200, 16, juce::Justification::centredLeft); g.drawText ("Pressed again", 372, 236, 200, 16, juce::Justification::centredLeft);
+        g.drawFittedText ("Keys work while the Meowcorder window has the focus. In a DAW, the host may keep some keys for itself.", 20, getHeight() - 78, getWidth() - 40, 30, juce::Justification::topLeft, 2);
+    }
+    void resized() override
+    {
+        for (int i = 0; i < 4; ++i) toggles[(size_t) i]->setBounds (20, 46 + 30 * i, getWidth() - 40, 26);
+        for (int i = 0; i < 3; ++i) { labels[(size_t) i]->setBounds (20, 254 + 38 * i, 125, 28); startBox[i].setBounds (150, 254 + 38 * i, 214, 28); againBox[i].setBounds (372, 254 + 38 * i, 248, 28); }
+        resetBtn.setBounds (20, getHeight() - 40, 150, 28); close.setBounds (getWidth() - 108, getHeight() - 40, 88, 28);
+    }
+    bool keyPressed (const juce::KeyPress& k) override { if (k == juce::KeyPress::escapeKey || k == juce::KeyPress::returnKey) { finish(); return true; } return false; }
+private:
+    void finish() { for (int i = 0; i < 3; ++i) { proc.playStartRule[i] = startBox[i].getSelectedId() - 1; proc.playAgainRule[i] = againBox[i].getSelectedId() - 1; } done(); }
+    MeowcorderProcessor& proc; std::function<void()> reset, done; std::vector<std::unique_ptr<juce::ToggleButton>> toggles; std::vector<std::unique_ptr<juce::Label>> labels;
+    juce::ComboBox startBox[3], againBox[3]; juce::TextButton close { "Close" }, resetBtn { "Reset window size" };
+};
+
 class WarpPanel : public juce::Component
 {
 public:
@@ -795,7 +845,7 @@ public:
         { auto b = std::make_unique<TextBtn> ("scale", TextBtn::chip); b->setBounds (rc (layout::bZoom)); chips["scale"] = b.get(); b->setTooltip ("Size of the window. You can also drag its corners."); b->onClick = [this] { showScaleMenu(); }; addAndMakeVisible (*b); texts.push_back (std::move (b)); }
 
         applyBubbles();
-        ready = true; refresh (true); startTimerHz (30);
+        ready = true; refresh (true); startTimerHz (p.powerSave ? 12 : 30); wave.showHits = p.showHits;
     }
 
     void paint (juce::Graphics& g) override
@@ -859,6 +909,25 @@ public:
         if (specTools) toolHint = toolHints[juce::jlimit (0, (int) SpecView::toolCount - 1, spec.tool)];
         repaint (juce::Rectangle<int> (55, 300, 1155, 40)); refresh();
     }
+    void openSettings()
+    {
+        if (settings || warpPanel || panel) return;
+        settings = std::make_unique<SettingsPanel> (p, [this] { if (auto* ed = findParentComponentOfClass<MeowcorderEditor>()) ed->setScalePercent (100); }, [this] { auto old = std::move (settings); removeChildComponent (old.get()); applyBubbles(); startTimerHz (p.powerSave ? 12 : 30); wave.showHits = p.showHits; wave.repaint(); grabKeyboardFocus(); });
+        settings->setCentrePosition (layout::kW / 2, layout::kH / 2 - 20); addAndMakeVisible (*settings); settings->grabKeyboardFocus();
+    }
+    // The three ways to start playback (Play button 0, Space 1, Shift+Space 2), each with its own rule from the settings page.
+    void playTrigger (int which)
+    {
+        const size_t n = p.ed.audio.frames(); if (n < 2) return; const int rule = p.playStartRule[which], again = p.playAgainRule[which];
+        auto startFrom = [this, n, rule] (double pos)
+        {
+            if (pos >= 0) { p.playSpan (pos, (double) n, 0.0); return; }
+            if (rule == 1) p.playSpan (0.0, (double) n, 0.0); else if (rule == 2 && stopPos > 0.0 && stopPos < (double) n) p.playSpan (stopPos, (double) n, 0.0); else p.play();
+        };
+        if (p.isPlaying()) { stopPos = std::max (0.0, p.playheadFrames()); if (again == 2) { startFrom (-1.0); refresh(); return; } p.stopPlayback(); pausePos = again == 1 ? stopPos : -1.0; refresh(); return; }
+        if (again == 1 && pausePos >= 0.0 && pausePos < (double) n) { const double q = pausePos; pausePos = -1.0; startFrom (q); refresh(); return; }
+        pausePos = -1.0; startFrom (-1.0); refresh();
+    }
     void openWarp()
     {
         if (warpPanel || panel || p.ed.audio.frames() == 0) return;
@@ -914,7 +983,7 @@ public:
     void doSelectNone() { p.ed.setCursor (p.ed.cursor); refresh(); }
     void doSnap() { wave.snapZero = ! wave.snapZero; if (wave.snapZero && p.ed.hasSelection()) { const size_t r = (size_t) std::max (32.0, p.ed.audio.sr * 0.01); p.ed.setSelection (p.ed.snapToZero (p.ed.selA, r), p.ed.snapToZero (p.ed.selB, r)); } refresh(); }
     void doRepeat() { if (p.ed.repeatLast()) changed(); }
-    void doPlay() { if (p.isPlaying()) p.stopPlayback(); else p.play(); refresh(); }
+    void doPlay() { playTrigger (0); }
     void doStop() { p.stopPlayback(); if (p.recState() != MeowcorderProcessor::recOff) { p.stopRecording(); wave.audioReplaced(); changed(); } refresh(); }
     void doRecord()
     {
@@ -981,7 +1050,7 @@ public:
                 for (auto& gname : groups) { juce::PopupMenu sub; for (int o = 0; o < mc::opCount; ++o) if (gname == mc::kOps[o].group) item (sub, mc::kOps[o].name, layout::kOpMeta[o].shortcut, hasA, [this, o] { openPanel (o); }); m.addSubMenu (gname, sub); }
                 break;
             }
-            case 9: item (m, p.infoBubbles ? "Info bubbles: on" : "Info bubbles: off", "", true, [this] { p.infoBubbles = ! p.infoBubbles; applyBubbles(); }); m.addSeparator(); item (m, "Keyboard shortcuts", "", true, [this] { showShortcuts(); }); item (m, "About Meowcorder", "", true, [this] { showAbout(); }); break;
+            case 9: item (m, p.infoBubbles ? "Info bubbles: on" : "Info bubbles: off", "", true, [this] { p.infoBubbles = ! p.infoBubbles; applyBubbles(); }); m.addSeparator(); item (m, "Settings...", "", true, [this] { openSettings(); }); item (m, "Keyboard shortcuts", "", true, [this] { showShortcuts(); }); item (m, "About Meowcorder", "", true, [this] { showAbout(); }); break;
             default: break;
         }
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor));
@@ -1023,11 +1092,11 @@ public:
     bool keyPressed (const juce::KeyPress& k) override
     {
         const auto mods = k.getModifiers(); const int c = k.getKeyCode(); const bool ctrl = mods.isCtrlDown() || mods.isCommandDown();
-        if (panel || warpPanel) return false;
+        if (panel || warpPanel || settings) return false;
         if (ctrl && c == 'Z') { if (mods.isShiftDown()) doRepeat(); else doUndo(); return true; }
         if (ctrl && c == 'Y') { doRedo(); return true; } if (ctrl && c == 'X') { doCut(); return true; } if (ctrl && c == 'C') { doCopy(); return true; } if (ctrl && c == 'V') { doPaste(); return true; }
         if (ctrl && c == 'A') { doSelectAll(); return true; } if (ctrl && c == 'O') { doOpen(); return true; } if (ctrl && c == 'S') { doSave(); return true; }
-        if (k == juce::KeyPress::spaceKey) { doPlay(); return true; } if (k == juce::KeyPress::returnKey) { doRecord(); return true; }
+        if (k == juce::KeyPress::spaceKey) { playTrigger (mods.isShiftDown() ? 2 : 1); return true; } if (k == juce::KeyPress::returnKey) { doRecord(); return true; }
         if (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) { doDelete(); return true; }
         if (mods.isShiftDown() && ! ctrl && c == 'Q') { togglePen(); return true; }
         if (mods.isAltDown() && ! ctrl && ! mods.isShiftDown())
@@ -1083,7 +1152,7 @@ private:
     bool layerOn[3] = { true, false, false }, combine = false, splitLayout = false;
     std::vector<std::unique_ptr<IconButton>> icons; std::vector<std::unique_ptr<TextBtn>> texts; std::map<juce::String, IconButton*> byKey; std::map<juce::String, TextBtn*> chips;
     IconButton* opButtons[mc::opCount] = {}; TextBtn* segBtns[3] = {}; std::unique_ptr<TextBtn> takeBtn; std::unique_ptr<Knob> knobs[3]; juce::Rectangle<int> valueRects[3];
-    std::unique_ptr<OpPanel> panel; std::unique_ptr<WarpPanel> warpPanel; std::unique_ptr<juce::FileChooser> chooser; std::unique_ptr<juce::TooltipWindow> tips;
+    std::unique_ptr<OpPanel> panel; std::unique_ptr<WarpPanel> warpPanel; std::unique_ptr<SettingsPanel> settings; double stopPos = 0.0, pausePos = -1.0; std::unique_ptr<juce::FileChooser> chooser; std::unique_ptr<juce::TooltipWindow> tips;
 };
 
 // ---------------------------------------------------------------- editor shell
@@ -1107,4 +1176,5 @@ void MeowcorderEditor::setScalePercent (int percent) { proc.uiScalePercent = juc
 
 void MeowcorderEditor::showView (int mode) { content->setViewMode (mode); }
 void MeowcorderEditor::showTogether (bool split) { content->setTogether (split); }
+void MeowcorderEditor::showSettings() { content->openSettings(); }
 void MeowcorderEditor::showProcess (int op) { content->openPanel (op); }

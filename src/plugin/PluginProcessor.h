@@ -50,6 +50,9 @@ public:
     // ---- message thread only
     mc::Editor ed;
     float opParams[mc::opCount][mc::kMaxOpParams] = {};   // last used settings of every operation
+    // settings page
+    bool powerSave = false, showHits = true, ditherSave = true;   // slower drawing, orange hit ticks, dither when saving 16 bit
+    int playStartRule[3] = { 0, 2, 1 }, playAgainRule[3] = { 1, 2, 0 };   // for the Play button, Space and Shift+Space: starts (0 cursor, 1 very start, 2 where it stopped), pressed again (0 stops, 1 pauses, 2 starts over)
     bool opEverything = false; float opMix = 1.f;          // scope and mix of the process popups (everything: ignore the selection)
     int exportBits = 24;                                  // 16, 24 or 32 (float)
     int takeMode = takeAppend;
@@ -69,6 +72,7 @@ public:
     RecState recState() const { return (RecState) recStateA.load(); }
     double recordedSeconds() const { return (double) recFramesA.load() / std::max (1.0, hostSr); }
     void play();                                          // from the cursor, or the start of the selection
+    void playSpan (double start, double end, double loopStart);   // plays start..end of the sound (loops from loopStart)
     void stopPlayback();
     void startPreview (const mc::Audio& processed, size_t from, size_t to);   // plays a processed copy, the real sound is not touched
     void endPreview();                                                         // stops it and puts the real sound back for playback

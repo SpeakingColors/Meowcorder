@@ -234,6 +234,14 @@ void MeowcorderProcessor::play()
     const double n = (double) ed.audio.frames();
     const double start = ed.hasSelection() ? (double) ed.selA : (double) std::min (ed.cursor, ed.audio.frames() > 0 ? ed.audio.frames() - 1 : 0);
     const double end = ed.hasSelection() ? (double) ed.selB : n;
+    playSpan (start, end, ed.hasSelection() ? start : 0.0);
+}
+
+void MeowcorderProcessor::playSpan (double start, double end, double loopStart)
+{
+    endPreview();
+    const double n = (double) ed.audio.frames(); if (n < 2) return;
+    start = std::max (0.0, std::min (start, n - 1.0)); end = std::max (start + 1.0, std::min (end, n));
     if (const double r = syncRatio(); r != 1.0)
     {
         mc::WarpOptions o; o.ratio = r; o.mode = syncMode; if (o.mode == 2) o.hits = mc::detectTransients (ed.audio, 0.5f);
@@ -243,12 +251,12 @@ void MeowcorderProcessor::play()
             { juce::SpinLock::ScopedLockType l (snapLock); snap = s; }
             keepAlive.push_back (s); while (keepAlive.size() > 4) keepAlive.pop_front();
             const double top = (double) s->frames();
-            playRatio.store (r); playStart.store (ed.hasSelection() ? std::min (top, start / r) : 0.0); playEnd.store (std::min (top, end / r)); playPos.store (std::min (top - 1.0, start / r));
+            playRatio.store (r); playStart.store (std::min (top, loopStart / r)); playEnd.store (std::min (top, end / r)); playPos.store (std::min (top - 1.0, start / r));
             previewing.store (true); playing.store (true); return;
         }
     }
     playRatio.store (1.0);
-    playStart.store (ed.hasSelection() ? start : 0.0); playEnd.store (end); playPos.store (start);
+    playStart.store (loopStart); playEnd.store (end); playPos.store (start);
     playing.store (true);
 }
 
@@ -304,7 +312,7 @@ bool MeowcorderProcessor::loadFile (const juce::File& f, juce::String& error)
 bool MeowcorderProcessor::saveWavRange (const juce::File& f, size_t a, size_t b, int bits) const
 {
     const mc::Audio part = ed.audio.slice (a, b); if (part.frames() == 0) return false;
-    const auto bytes = mc::encodeWav (part, bits);
+    const auto bytes = mc::encodeWav (part, bits, ditherSave);
     return f.replaceWithData (bytes.data(), bytes.size());
 }
 
@@ -320,6 +328,8 @@ void MeowcorderProcessor::getStateInformation (juce::MemoryBlock& d)
 {
     auto st = apvts.copyState();
     st.setProperty ("exportBits", exportBits, nullptr); st.setProperty ("takeMode", takeMode, nullptr); st.setProperty ("uiScale", uiScalePercent, nullptr); st.setProperty ("startSel", startSel, nullptr); st.setProperty ("monoTakes", monoTakes, nullptr); st.setProperty ("infoBubbles", infoBubbles, nullptr);
+    st.setProperty ("powerSave", powerSave, nullptr); st.setProperty ("showHits", showHits, nullptr); st.setProperty ("ditherSave", ditherSave, nullptr);
+    for (int i = 0; i < 3; ++i) { st.setProperty ("pStart" + juce::String (i), playStartRule[i], nullptr); st.setProperty ("pAgain" + juce::String (i), playAgainRule[i], nullptr); }
     st.setProperty ("opEverything", opEverything, nullptr); st.setProperty ("opMix", (double) opMix, nullptr); st.setProperty ("syncOn", syncOn, nullptr); st.setProperty ("syncMode", syncMode, nullptr);
     st.setProperty ("version", 1, nullptr);
     if (auto xml = st.createXml()) copyXmlToBinary (*xml, d);
@@ -334,6 +344,8 @@ void MeowcorderProcessor::setStateInformation (const void* data, int size)
     const int eb = (int) st.getProperty ("exportBits", 24); exportBits = (eb == 16 || eb == 24 || eb == 32) ? eb : 24;
     takeMode = juce::jlimit (0, 3, (int) st.getProperty ("takeMode", (int) takeAppend));
     uiScalePercent = juce::jlimit (50, 200, (int) st.getProperty ("uiScale", 100));
+    powerSave = (bool) st.getProperty ("powerSave", false); showHits = (bool) st.getProperty ("showHits", true); ditherSave = (bool) st.getProperty ("ditherSave", true);
+    for (int i = 0; i < 3; ++i) { playStartRule[i] = juce::jlimit (0, 2, (int) st.getProperty ("pStart" + juce::String (i), playStartRule[i])); playAgainRule[i] = juce::jlimit (0, 2, (int) st.getProperty ("pAgain" + juce::String (i), playAgainRule[i])); }
     opEverything = (bool) st.getProperty ("opEverything", false); opMix = juce::jlimit (0.f, 1.f, (float) (double) st.getProperty ("opMix", 1.0));
     syncOn = (bool) st.getProperty ("syncOn", false); syncMode = juce::jlimit (0, 3, (int) st.getProperty ("syncMode", 0));
     startSel = juce::jlimit (0, 2, (int) st.getProperty ("startSel", 1)); monoTakes = (bool) st.getProperty ("monoTakes", false); infoBubbles = (bool) st.getProperty ("infoBubbles", true);

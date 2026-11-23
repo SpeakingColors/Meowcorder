@@ -151,8 +151,9 @@ inline void put32 (std::vector<uint8_t>& o, uint32_t v) { put16 (o, v & 0xffff);
 inline void putTag (std::vector<uint8_t>& o, const char* t) { for (int i = 0; i < 4; ++i) o.push_back ((uint8_t) t[i]); }
 
 // bits: 16, 24 (integer) or 32 (float). Always stereo.
-inline std::vector<uint8_t> encodeWav (const Audio& a, int bits)
+inline std::vector<uint8_t> encodeWav (const Audio& a, int bits, bool dither = false)
 {
+    uint32_t dseed = 0x9e3779b9u; auto rnd = [&dseed] { dseed = dseed * 1664525u + 1013904223u; return (float) (dseed >> 8) / 16777216.f; };   // 0..1, for TPDF dither of 16 bit files
     const bool flt = bits == 32; const int bps = bits / 8; const uint32_t n = (uint32_t) a.frames(), dataBytes = n * 2 * (uint32_t) bps;
     std::vector<uint8_t> o; o.reserve (44 + dataBytes);
     putTag (o, "RIFF"); put32 (o, 36 + dataBytes); putTag (o, "WAVE"); putTag (o, "fmt "); put32 (o, 16);
@@ -163,7 +164,7 @@ inline std::vector<uint8_t> encodeWav (const Audio& a, int bits)
         {
             const float x = clampf (a.ch[c][i], -1.0f, 1.0f);
             if (flt) { uint32_t u; std::memcpy (&u, &x, 4); put32 (o, u); }
-            else if (bits == 16) { const int v = (int) std::lrintf (x * 32767.0f); put16 (o, (uint32_t) (v & 0xffff)); }
+            else if (bits == 16) { const float d = dither ? (rnd() - rnd()) : 0.f; const int v = std::max (-32768, std::min (32767, (int) std::lrintf (x * 32767.0f + d))); put16 (o, (uint32_t) (v & 0xffff)); }
             else { const int v = (int) std::lrintf (x * 8388607.0f); o.push_back ((uint8_t) (v & 255)); o.push_back ((uint8_t) ((v >> 8) & 255)); o.push_back ((uint8_t) ((v >> 16) & 255)); }
         }
     return o;

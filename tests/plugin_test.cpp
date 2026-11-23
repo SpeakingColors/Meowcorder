@@ -135,6 +135,17 @@ int main()
         s.syncOn = false; s.ed.setCursor (0); s.play(); CHECK (! s.isPreviewing());
     }
 
+    // 12. play rules: Space starts from where it stopped, the Play button from the cursor
+    {
+        MeowcorderProcessor s; s.prepareToPlay (48000.0, 480); mc::Audio a; a.sr = 48000.0; a.resize (48000 * 2); for (size_t i = 0; i < a.frames(); ++i) a.ch[0][i] = a.ch[1][i] = 0.3f * (float) std::sin (0.05 * (double) i);
+        s.ed.load (a); s.audioChanged(); setParam (s, "monitor", 0.f);
+        s.playSpan (30000.0, 96000.0, 0.0); CHECK (s.isPlaying() && std::fabs (s.playheadFrames() - 30000.0) < 1.0);
+        s.playSpan (-5.0, 1e9, 0.0); CHECK (s.playheadFrames() >= 0.0 && s.playheadFrames() <= 1.0);              // out of range is clamped
+        juce::AudioBuffer<float> o (2, 480); juce::MidiBuffer mm; o.clear(); s.processBlock (o, mm); CHECK (o.getMagnitude (0, 480) > 0.05f);
+        s.stopPlayback(); juce::MemoryBlock mb; s.powerSave = true; s.showHits = false; s.ditherSave = false; s.playStartRule[1] = 1; s.playAgainRule[2] = 1; s.getStateInformation (mb);
+        MeowcorderProcessor r; r.setStateInformation (mb.getData(), (int) mb.getSize()); CHECK (r.powerSave && ! r.showHits && ! r.ditherSave && r.playStartRule[1] == 1 && r.playAgainRule[2] == 1);   // settings are saved
+    }
+
     if (! fails) std::puts ("meowcorder_plugin_test: all passed");
     return fails ? 1 : 0;
 }

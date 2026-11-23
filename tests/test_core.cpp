@@ -332,8 +332,17 @@ static void testScopeMix()
     e.setSelection (0, 500); CHECK (e.apply (mc::opRate, r, true, 0.3f)); CHECK (e.audio.frames() < n && e.selA == 0 && e.selB == 0);   // length-changing op on everything: whole sound, mix ignored
 }
 
+static void testDither()
+{
+    mc::Audio a; a.sr = 48000.0; a.resize (4000); for (auto& ch : a.ch) for (float& x : ch) x = 0.000012f;     // under one step of a 16 bit file
+    auto count = [] (const std::vector<uint8_t>& w) { int nz = 0; for (size_t i = 44; i + 1 < w.size(); i += 2) { const int v = (int16_t) (w[i] | (w[i + 1] << 8)); if (v != 0) ++nz; } return nz; };
+    CHECK (count (mc::encodeWav (a, 16, false)) == 0);                                                          // plain rounding: silence
+    const int nz = count (mc::encodeWav (a, 16, true)); CHECK (nz > 100 && nz < 7000);                          // dither: the level survives as a few steps
+    CHECK (mc::encodeWav (a, 16, true) == mc::encodeWav (a, 16, true));                                         // and it is repeatable
+}
+
 int main()
 {
-    testTable(); testAudio(); testWav(); testOps(); testEditor(); testRecorder(); testAnalysis(); testHistoryAndTempo(); testSpectral(); testDsp(); testPen(); testSpecPen(); testScopeMix();
+    testTable(); testAudio(); testWav(); testOps(); testEditor(); testRecorder(); testAnalysis(); testHistoryAndTempo(); testSpectral(); testDsp(); testPen(); testSpecPen(); testScopeMix(); testDither();
     std::printf ("%d checks, %d failed\n", checks, failed); return failed ? 1 : 0;
 }
