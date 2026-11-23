@@ -1,5 +1,5 @@
 // Renders the real editor window to a PNG (no host, no display needed) so it can be compared with the mockup.
-// Usage: meowcorder_snapshot out.png [sel | spec]
+// Usage: meowcorder_snapshot out.png [sel | spec | pitch | overlay | split]
 #include "plugin/PluginProcessor.h"
 #include "plugin/PluginEditor.h"
 
@@ -25,6 +25,7 @@ int main (int argc, char** argv)
     if (argc > 2 && std::string (argv[2]) == "sel") p.ed.setSelection ((size_t) (0.9 * 44100.0), (size_t) (2.1 * 44100.0));
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
     if (argc > 2 && std::string (argv[2]) == "pitch") static_cast<MeowcorderEditor*> (ed.get())->showView (2);
+    if (argc > 2 && (std::string (argv[2]) == "overlay" || std::string (argv[2]) == "split")) static_cast<MeowcorderEditor*> (ed.get())->showTogether (std::string (argv[2]) == "split");
     if (argc > 2 && std::string (argv[2]) == "spec") static_cast<MeowcorderEditor*> (ed.get())->showView (1);
     ed->setVisible (true); ed->setBounds (0, 0, ed->getWidth(), ed->getHeight());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (400);

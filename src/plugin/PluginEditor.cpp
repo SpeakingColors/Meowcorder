@@ -203,7 +203,7 @@ class WaveView : public juce::Component
 {
 public:
     WaveView (MeowcorderProcessor& p, std::function<void()> changed) : proc (p), onChange (std::move (changed)) {}
-    int unit = 0; bool snapZero = false; std::function<void()> onZoom;
+    int unit = 0; bool snapZero = false; std::function<void()> onZoom; bool bottom = true;   // bottom: paints its own background; views on top of it stay see-through
     // Pencil: draws single samples. Only works zoomed in far enough that one sample is at least half a pixel wide.
     bool pen = false;
     bool penUsable() const { return viewLen / std::max (1, getWidth()) <= 2.0; }
@@ -226,7 +226,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (kGround); const auto& a = proc.ed.audio; const int w = getWidth(), h = getHeight();
+        if (bottom) g.fillAll (kGround); const auto& a = proc.ed.audio; const int w = getWidth(), h = getHeight();
         if (a.frames() == 0)
         {
             g.setColour (kDim); g.setFont (labelFont (18.f)); g.drawText ("Press record, or drop an audio file here.", getLocalBounds(), juce::Justification::centred); return;
@@ -366,7 +366,7 @@ class SpecView : public juce::Component
 public:
     enum Tool { toolMouse, toolSelect, toolScissors, toolCutter, toolEraser, toolCopy, toolPaste, toolAmp, toolPencil, toolCount };
     SpecView (MeowcorderProcessor& p, WaveView& w, std::function<void()> edited, std::function<void()> changed) : proc (p), wave (w), onEdited (std::move (edited)), onChange (std::move (changed)) {}
-    int tool = toolMouse; double ampDb = 6.0; int brush = 12; double penDb = -18.0;   // brush: half size in pixels, penDb: level of the drawn tone
+    bool bottom = true; int tool = toolMouse; double ampDb = 6.0; int brush = 12; double penDb = -18.0;   // brush: half size in pixels, penDb: level of the drawn tone
      bool hasBox = false; mc::SRegion box { 0, 0, 20, 20 }; std::function<void (int)> setToolBack;
 
     static juce::Colour palette (float db)
@@ -384,9 +384,9 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (juce::Colour (0xff0a0a0c)); const auto& a = proc.ed.audio; const int w = getWidth(), h = getHeight();
+        if (bottom) g.fillAll (juce::Colour (0xff0a0a0c)); const auto& a = proc.ed.audio; const int w = getWidth(), h = getHeight();
         if (a.frames() == 0) { g.setColour (kDim); g.setFont (labelFont (18.f)); g.drawText ("Record something or drop a file here to see its frequencies.", getLocalBounds(), juce::Justification::centred); return; }
-        buildImage (w, h); g.drawImageAt (img, 0, 0);
+        buildImage (w, h); g.setOpacity (bottom ? 1.f : 0.5f); g.drawImageAt (img, 0, 0); g.setOpacity (1.f);
         g.setFont (monoFont (10.f));
         for (double f : { 100.0, 1000.0, 10000.0 }) { if (f > fMax()) continue; const int y = yAtHz (f); g.setColour (juce::Colour (0x22ffffff)); g.drawHorizontalLine (y, 0.f, (float) w); g.setColour (kDim); g.drawText (f >= 1000 ? juce::String (f / 1000.0, 0) + " kHz" : juce::String (f, 0) + " Hz", 4, y - 12, 60, 11, juce::Justification::centredLeft); }
         if (proc.ed.hasSelection()) { const int x0 = wave.xAt ((double) proc.ed.selA), x1 = wave.xAt ((double) proc.ed.selB); g.setColour (kPink.withAlpha (0.14f)); g.fillRect (x0, 0, std::max (1, x1 - x0), h); g.setColour (kPink); g.drawVerticalLine (x0, 0.f, (float) h); g.drawVerticalLine (x1, 0.f, (float) h); }
@@ -486,18 +486,19 @@ private:
 class PitchView : public juce::Component
 {
 public:
+    bool bottom = true;
     PitchView (MeowcorderProcessor& p, WaveView& w, std::function<void()> edited) : proc (p), wave (w), onEdited (std::move (edited)) {}
     static juce::String noteName (double m) { static const char* nn[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }; const long r = std::lround (m); return juce::String (nn[((r % 12) + 12) % 12]) + juce::String ((int) std::floor ((double) r / 12.0) - 1); }
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (juce::Colour (0xff0a0a0c)); const auto& a = proc.ed.audio; const int w = getWidth(), h = getHeight();
+        if (bottom) g.fillAll (juce::Colour (0xff0a0a0c)); const auto& a = proc.ed.audio; const int w = getWidth(), h = getHeight();
         if (a.frames() == 0) { g.setColour (kDim); g.setFont (labelFont (18.f)); g.drawText ("Record or open a sound with a clear pitch to see its notes.", getLocalBounds(), juce::Justification::centred); return; }
         if (a.frames() > (size_t) (a.sr * 120)) { g.setColour (kDim); g.setFont (labelFont (16.f)); g.drawText ("The pitch view works on sounds up to two minutes. Select a part and crop it first.", getLocalBounds(), juce::Justification::centred); return; }
         refreshNotes(); computeRange(); const double rowH = (double) h / (hi - lo);
         for (int m = (int) lo; m < (int) hi; ++m)
         {
             const int y = (int) ((hi - m - 1) * rowH); const bool black = (m % 12 == 1 || m % 12 == 3 || m % 12 == 6 || m % 12 == 8 || m % 12 == 10);
-            g.setColour (black ? juce::Colour (0xff0e0e11) : juce::Colour (0xff131418)); g.fillRect (0, y, w, (int) std::ceil (rowH)); g.setColour (juce::Colour (0xff1d1e24)); g.drawHorizontalLine (y, 0.f, (float) w);
+            if (bottom) { g.setColour (black ? juce::Colour (0xff0e0e11) : juce::Colour (0xff131418)); g.fillRect (0, y, w, (int) std::ceil (rowH)); } g.setColour (juce::Colour (0xff1d1e24)); g.drawHorizontalLine (y, 0.f, (float) w);
             if (m % 12 == 0) { g.setColour (kDim); g.setFont (monoFont (10.f)); g.drawText (noteName ((double) m), 4, y + (int) rowH - 13, 40, 12, juce::Justification::centredLeft); }
         }
         g.setColour (kBlue.withAlpha (0.55f));
@@ -746,13 +747,13 @@ public:
         add ("bRepeat", layout::bRepeat, [this] { doRepeat(); }); add ("bGrab", layout::bGrab, [this] { doGrab(); });
         add ("bMono", layout::bMono, [this] { p.monoTakes = ! p.monoTakes; refresh(); }); add ("bInput", layout::bInput, [] {}); add ("bMon", layout::bMon, [this] { toggleParam ("monitor"); }, kGreen); add ("bSpec", layout::bSpec, [] {});
         for (auto* k : { "bInput", "bSpec" }) { byKey[k]->setActive (false); byKey[k]->setTooltip (juce::String (byKey[k]->getTooltip()).upToFirstOccurrenceOf (":", false, false) + ": " + kSoon); }
-        add ("vComb", layout::vComb, [] {}); add ("vPen", layout::vPen, [this] { togglePen(); }); byKey["vComb"]->setActive (false);
+        add ("vComb", layout::vComb, [this] { setCombine (! combine); }); add ("vPen", layout::vPen, [this] { togglePen(); });
         {
             const struct { const char* n; layout::R r; } tabs[] = { { "Waveform", layout::tWave }, { "Spectral", { 161, 310, 61, 21 } }, { "Pitch", { 221, 310, 47, 21 } } };
             for (int i = 0; i < 3; ++i)
             {
                 auto b = std::make_unique<TextBtn> (tabs[i].n, TextBtn::tab); b->setBounds (rc (tabs[i].r)); tabBtns[i] = b.get();
-                b->onClick = [this, i] { setViewMode (i); };
+                b->onClick = [this, i] { toggleLayer (i); };
                 addAndMakeVisible (*b); texts.push_back (std::move (b));
             }
             const char* tn[] = { "Mouse", "Select", "Scissors", "Cutter", "Eraser", "Copy", "Paste", "Amp", "Pencil" };
@@ -811,14 +812,38 @@ public:
         seg ("Selection", p.ed.hasSelection() ? fmtPos ((double) p.ed.selA, sr, wave.unit) + " to " + fmtPos ((double) p.ed.selB, sr, wave.unit) + " (" + fmtPos ((double) (p.ed.selB - p.ed.selA), sr, wave.unit) + ")" : "none, operations use everything");
         seg ("Cursor", fmtPos ((double) p.ed.cursor, sr, wave.unit)); seg ("Peak", fmtDb (a.peak (0, a.frames())) + " dBFS");
         g.setColour (kDim); g.setFont (labelFont (12.f)); g.drawText ("VIEW", 43, 311, 40, 18, juce::Justification::centredLeft);
-        if (viewMode == 1) { g.setFont (labelFont (12.5f)); g.drawText (toolHint, 790, 309, 410, 22, juce::Justification::centredLeft); }
+        if (toolBtns.size() > 0 && toolBtns[0]->isVisible()) { g.setFont (labelFont (12.5f)); g.drawText (toolHint, 790, 309, 410, 22, juce::Justification::centredLeft); }
     }
 
     // ---- actions
-    void setViewMode (int m)
+    // ---- views: one alone, or several together (Combine). Together they are laid over each other or stacked (Split); the one In front gets the mouse.
+    std::vector<int> visLayers() const { std::vector<int> v; for (int i = 0; i < 3; ++i) if (layerOn[i]) v.push_back (i); return v; }
+    int frontLayer() const { const auto v = visLayers(); return v.size() == 1 || ! layerOn[viewMode] ? v[0] : viewMode; }
+    void soloLayer (int l) { for (int i = 0; i < 3; ++i) layerOn[i] = i == l; viewMode = l; }
+    void toggleLayer (int l)
     {
-        viewMode = m; wave.setVisible (m == 0); spec.setVisible (m == 1); pitch.setVisible (m == 2); for (auto& b : toolBtns) b->setVisible (m == 1);
-        if (m == 1) toolHint = toolHints[juce::jlimit (0, (int) SpecView::toolCount - 1, spec.tool)]; repaint (juce::Rectangle<int> (55, 300, 1155, 40)); refresh();
+        if (combine) { layerOn[l] = ! layerOn[l]; if (visLayers().empty()) layerOn[l] = true; if (layerOn[l]) viewMode = l; else if (viewMode == l) viewMode = visLayers()[0]; } else soloLayer (l);
+        applyLayers();
+    }
+    void setViewMode (int m) { if (layerOn[m] && frontLayer() == m) return; if (combine) { layerOn[m] = true; viewMode = m; } else soloLayer (m); applyLayers(); }   // show this view (and bring it to the front)
+    void setTogether (bool split) { combine = true; splitLayout = split; layerOn[0] = layerOn[1] = true; viewMode = 0; applyLayers(); }
+    void setCombine (bool on) { combine = on; if (! on) soloLayer (frontLayer()); applyLayers(); }
+    void applyLayers()
+    {
+        const auto v = visLayers(); const int f = frontLayer(); viewMode = f; const bool split = splitLayout && v.size() > 1; juce::Component* views[3] = { &wave, &spec, &pitch };
+        bool* bottoms[3] = { &wave.bottom, &spec.bottom, &pitch.bottom };
+        std::vector<int> order; for (int l : v) if (l != f) order.push_back (l); order.push_back (f);
+        for (int i = 0; i < 3; ++i) views[i]->setVisible (layerOn[i]);
+        for (size_t k = 0; k < order.size(); ++k)
+        {
+            const int l = order[k];
+            if (split) { const int top = 337, h = 459, n = (int) v.size(); int idx = 0; for (size_t q = 0; q < v.size(); ++q) if (v[q] == l) idx = (int) q; setBoundsOf (*views[l], 55, top + h * idx / n, 1155, top + h * (idx + 1) / n - top - h * idx / n); *bottoms[l] = true; views[l]->setInterceptsMouseClicks (true, true); }
+            else { setBoundsOf (*views[l], 55, 337, 1155, 459); *bottoms[l] = k == 0; views[l]->setInterceptsMouseClicks (l == f, l == f); views[l]->toFront (false); }
+            views[l]->repaint();
+        }
+        const bool specTools = layerOn[1] && (split || f == 1); for (auto& b : toolBtns) b->setVisible (specTools);
+        if (specTools) toolHint = toolHints[juce::jlimit (0, (int) SpecView::toolCount - 1, spec.tool)];
+        repaint (juce::Rectangle<int> (55, 300, 1155, 40)); refresh();
     }
     void openWarp()
     {
@@ -857,6 +882,7 @@ public:
     }
     void doUndo() { p.ed.undo(); changed(); } void doRedo() { p.ed.redo(); changed(); }
     void doCut() { p.ed.cut(); changed(); } void doCopy() { p.ed.copy(); refresh(); } void doPaste() { p.ed.paste(); changed(); }
+    void nextFront() { const auto v = visLayers(); if (v.size() < 2) return; size_t i = 0; for (size_t q = 0; q < v.size(); ++q) if (v[q] == frontLayer()) i = q; viewMode = v[(i + 1) % v.size()]; applyLayers(); }
     void togglePen() { wave.pen = ! wave.pen; wave.repaint(); refresh(); }
     void doDelete() { p.ed.deleteSelection(); changed(); } void doCrop() { p.ed.cropToSelection(); wave.fit(); changed(); }
     void doSelectAll() { p.ed.setSelection (0, p.ed.audio.frames()); refresh(); }
@@ -899,10 +925,17 @@ public:
             case 1: item (m, "Undo", "Ctrl+Z", p.ed.canUndo(), [this] { doUndo(); }); item (m, "Redo", "Ctrl+Y", p.ed.canRedo(), [this] { doRedo(); }); item (m, "Repeat last operation", "R", p.ed.last.op >= 0, [this] { doRepeat(); }); m.addSeparator();
                     item (m, "Cut", "Ctrl+X", sel, [this] { doCut(); }); item (m, "Copy", "Ctrl+C", sel, [this] { doCopy(); }); item (m, "Paste", "Ctrl+V", p.ed.clipboard().frames() > 0, [this] { doPaste(); }); item (m, "Delete", "Del", sel, [this] { doDelete(); }); item (m, "Crop", "T", sel, [this] { doCrop(); }); break;
             case 2: item (m, "Select all", "Ctrl+A", hasA, [this] { doSelectAll(); }); item (m, "Select none", "", hasA, [this] { doSelectNone(); }); item (m, "Snap to zero crossings", "Z", true, [this] { doSnap(); }); break;
-            case 3: item (m, "Zoom in", "+", hasA, [this] { wave.zoom (0.5, centreFrame()); }); item (m, "Zoom out", "-", hasA, [this] { wave.zoom (2.0, centreFrame()); }); item (m, "Show everything", "F", hasA, [this] { wave.fit(); }); item (m, "Zoom to selection", "S", sel, [this] { wave.zoomToSelection(); }); break;
+            case 3: item (m, "Zoom in", "+", hasA, [this] { wave.zoom (0.5, centreFrame()); }); item (m, "Zoom out", "-", hasA, [this] { wave.zoom (2.0, centreFrame()); }); item (m, "Show everything", "F", hasA, [this] { wave.fit(); }); item (m, "Zoom to selection", "S", sel, [this] { wave.zoomToSelection(); }); m.addSeparator();
+                { const char* vn[] = { "Waveform view", "Spectral view", "Pitch view (piano roll)" }; const char* vk[] = { "Alt+W", "Alt+G", "Alt+K" };
+                  for (int i = 0; i < 3; ++i) { juce::PopupMenu::Item it (juce::String (vn[i]) + "    " + vk[i]); it.setTicked (layerOn[i]); it.setAction ([this, i] { toggleLayer (i); }); m.addItem (it); } }
+                { juce::PopupMenu::Item it ("Show views together"); it.setTicked (combine); it.setAction ([this] { setCombine (! combine); }); m.addItem (it); }
+                { juce::PopupMenu lay; juce::PopupMenu::Item a ("Overlay (on top of each other)"); a.setTicked (! splitLayout); a.setAction ([this] { splitLayout = false; applyLayers(); }); lay.addItem (a);
+                  juce::PopupMenu::Item b ("Split (one above the other)"); b.setTicked (splitLayout); b.setAction ([this] { splitLayout = true; applyLayers(); }); lay.addItem (b); m.addSubMenu ("Together as", lay, combine); }
+                item (m, "Switch overlay and split", "Alt+L", combine, [this] { splitLayout = ! splitLayout; applyLayers(); });
+                item (m, "Bring the next view to the front", "Alt+F", combine && visLayers().size() > 1, [this] { nextFront(); }); break;
             case 4:
             {
-                item (m, viewMode == 1 ? "Show the waveform" : "Show the spectral view", "", true, [this] { setViewMode (viewMode == 1 ? 0 : 1); }); m.addSeparator();
+                { juce::PopupMenu::Item it ("Show the spectral view"); it.setTicked (layerOn[1]); it.setAction ([this] { toggleLayer (1); }); m.addItem (it); } m.addSeparator();
                 const char* tn[] = { "Mouse", "Select box", "Scissors", "Cutter", "Eraser", "Copy", "Paste", "Amp", "Pencil" };
                 for (int i = 0; i < SpecView::toolCount; ++i) { juce::PopupMenu::Item it (tn[i]); it.setTicked (spec.tool == i); it.setEnabled (hasA); it.setAction ([this, i] { setViewMode (1); spec.setTool (i); toolHint = toolHints[i]; refresh(); }); m.addItem (it); }
                 m.addSeparator(); juce::PopupMenu amp; for (int db : { -24, -12, -6, 3, 6, 12 }) { juce::PopupMenu::Item it (juce::String (db > 0 ? "+" : "") + juce::String (db) + " dB"); it.setTicked ((int) spec.ampDb == db); it.setAction ([this, db] { spec.ampDb = db; }); amp.addItem (it); }
@@ -972,6 +1005,11 @@ public:
         if (k == juce::KeyPress::spaceKey) { doPlay(); return true; } if (k == juce::KeyPress::returnKey) { doRecord(); return true; }
         if (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) { doDelete(); return true; }
         if (mods.isShiftDown() && ! ctrl && c == 'Q') { togglePen(); return true; }
+        if (mods.isAltDown() && ! ctrl && ! mods.isShiftDown())
+        {
+            if (c == 'W') { toggleLayer (0); return true; } if (c == 'G') { toggleLayer (1); return true; } if (c == 'K') { toggleLayer (2); return true; } if (c == 'N') { doNew(); return true; }
+            if (c == 'L' && combine) { splitLayout = ! splitLayout; applyLayers(); return true; } if (c == 'F' && combine) { nextFront(); return true; }
+        }
         if (mods.isShiftDown() && ! ctrl)
             for (int o = 0; o < mc::opCount; ++o) { const juce::String sc = layout::kOpMeta[o].shortcut; if (sc.startsWith ("Shift+") && sc.length() == 7 && (int) sc[6] == c) { applyNow (o); return true; } }
         if (! ctrl && ! mods.isShiftDown() && ! mods.isAltDown())
@@ -996,13 +1034,13 @@ private:
         on ("bRec", rec); on ("bPlay", p.isPlaying()); on ("bLoop", p.apvts.getRawParameterValue ("loop")->load() > 0.5f); on ("bMon", p.apvts.getRawParameterValue ("monitor")->load() > 0.5f); on ("bSnap", wave.snapZero); on ("bMono", p.monoTakes); act ("bHist", p.ed.historySteps() > 1);
         act ("bUndo", p.ed.canUndo()); act ("bRedo", p.ed.canRedo()); act ("bCut", sel); act ("bCopy", sel); act ("bPaste", p.ed.clipboard().frames() > 0); act ("bDel", sel); act ("bCrop", sel);
         act ("bAll", has); act ("bZin", has); act ("bZout", has); act ("bFit", has); act ("bSel", sel); act ("bRepeat", p.ed.last.op >= 0); act ("bSave", has); act ("bPlay", has);
-        byKey["vPen"]->setOn (wave.pen); for (int i = 0; i < 3; ++i) segBtns[i]->setOn (p.startSel == i); for (int i = 0; i < 3; ++i) if (tabBtns[i] != nullptr) tabBtns[i]->setOn (viewMode == i); for (size_t i = 0; i < toolBtns.size(); ++i) toolBtns[i]->setOn (spec.tool == (int) i);
+        byKey["vPen"]->setOn (wave.pen); for (int i = 0; i < 3; ++i) segBtns[i]->setOn (p.startSel == i); for (int i = 0; i < 3; ++i) if (tabBtns[i] != nullptr) tabBtns[i]->setOn (layerOn[i]); byKey["vComb"]->setOn (combine); for (size_t i = 0; i < toolBtns.size(); ++i) toolBtns[i]->setOn (spec.tool == (int) i);
         const char* takes[] = { "Replace", "Append", "Punch in", "Insert" }; takeBtn->label = takes[juce::jlimit (0, 3, p.takeMode)]; takeBtn->repaint();
         chips["ch"]->label = "Stereo"; chips["sr"]->label = juce::String (p.ed.audio.sr / 1000.0, p.ed.audio.sr == 44100.0 ? 1 : 0) + " kHz"; chips["bits"]->label = p.exportBits == 32 ? "32 bit float" : juce::String (p.exportBits) + " bit";
         chips["unit"]->label = wave.unit == 0 ? "Time" : wave.unit == 1 ? "Seconds" : "Samples"; if (bpmKey != p.version) { bpmKey = p.version; bpmValue = mc::detectBpm (p.ed.audio); } chips["bpm"]->label = bpmValue > 0.f ? juce::String (bpmValue, 1) + " bpm" : juce::String ("no tempo"); chips["sync"]->label = "Free"; chips["warp"]->label = "Warp >";
         chips["scale"]->label = juce::String (p.uiScalePercent) + "%"; for (auto& kv : chips) kv.second->repaint();
         meters.thresholdDb = live.thresholdDb = p.apvts.getRawParameterValue ("threshold")->load(); meters.repaint(); live.repaint();
-        if (p.isPlaying() || force) { wave.repaint(); if (viewMode == 1) spec.repaint(); if (viewMode == 2) pitch.repaint(); }
+        if (p.isPlaying() || force) { wave.repaint(); if (spec.isVisible()) spec.repaint(); if (pitch.isVisible()) pitch.repaint(); }
         repaint (juce::Rectangle<int> (39, 64, 1183, 155)); repaint (juce::Rectangle<int> (39, 222, 1183, 28));
     }
     IconButton* add (const juce::String& key, const layout::R& r, std::function<void()> onClick, juce::Colour accent = kBlue)
@@ -1017,6 +1055,7 @@ private:
     MeowcorderEditor& editor; MeowcorderProcessor& p;
     WaveView wave; SpecView spec; PitchView pitch; Meters meters; LiveStrip live; Ruler ruler; Overview overview; int viewMode = 0;
     std::vector<std::unique_ptr<TextBtn>> toolBtns; TextBtn* tabBtns[3] = {}; juce::String toolHint; juce::String toolHints[SpecView::toolCount];
+    bool layerOn[3] = { true, false, false }, combine = false, splitLayout = false;
     std::vector<std::unique_ptr<IconButton>> icons; std::vector<std::unique_ptr<TextBtn>> texts; std::map<juce::String, IconButton*> byKey; std::map<juce::String, TextBtn*> chips;
     IconButton* opButtons[mc::opCount] = {}; TextBtn* segBtns[3] = {}; std::unique_ptr<TextBtn> takeBtn; std::unique_ptr<Knob> knobs[3]; juce::Rectangle<int> valueRects[3];
     std::unique_ptr<OpPanel> panel; std::unique_ptr<WarpPanel> warpPanel; std::unique_ptr<juce::FileChooser> chooser; std::unique_ptr<juce::TooltipWindow> tips;
@@ -1042,3 +1081,4 @@ void MeowcorderEditor::resized()
 void MeowcorderEditor::setScalePercent (int percent) { proc.uiScalePercent = juce::jlimit (50, 200, percent); setSize (layout::kW * proc.uiScalePercent / 100, layout::kH * proc.uiScalePercent / 100); }
 
 void MeowcorderEditor::showView (int mode) { content->setViewMode (mode); }
+void MeowcorderEditor::showTogether (bool split) { content->setTogether (split); }
