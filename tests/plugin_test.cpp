@@ -146,6 +146,16 @@ int main()
         MeowcorderProcessor r; r.setStateInformation (mb.getData(), (int) mb.getSize()); CHECK (r.powerSave && ! r.showHits && ! r.ditherSave && r.playStartRule[1] == 1 && r.playAgainRule[2] == 1);   // settings are saved
     }
 
+    // 13. drag out: a WAV of the selection (or everything) is written for the host or a folder
+    {
+        MeowcorderProcessor s; s.prepareToPlay (48000.0, 480); mc::Audio a; a.sr = 48000.0; a.resize (48000); for (size_t i = 0; i < a.frames(); ++i) a.ch[0][i] = a.ch[1][i] = 0.3f * (float) std::sin (0.05 * (double) i);
+        s.ed.load (a); s.audioChanged(); juce::String err;
+        const auto all = s.makeDragFile(); CHECK (all.existsAsFile() && all.hasFileExtension ("wav")); MeowcorderProcessor q; q.prepareToPlay (48000.0, 480); CHECK (q.loadFile (all, err) && q.ed.audio.frames() == 48000);
+        s.ed.setSelection (1000, 5000); const auto part = s.makeDragFile(); CHECK (part != all && q.loadFile (part, err) && q.ed.audio.frames() == 4000);       // the selection only
+        s.soundName = "bad/name: *?"; const auto odd = s.makeDragFile(); CHECK (odd.existsAsFile() && odd.getFileName().containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.()")); 
+        all.deleteFile(); part.deleteFile(); odd.deleteFile(); MeowcorderProcessor e; CHECK (e.makeDragFile() == juce::File());                                   // nothing to drag
+    }
+
     if (! fails) std::puts ("meowcorder_plugin_test: all passed");
     return fails ? 1 : 0;
 }

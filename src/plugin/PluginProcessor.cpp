@@ -316,6 +316,17 @@ bool MeowcorderProcessor::saveWavRange (const juce::File& f, size_t a, size_t b,
     return f.replaceWithData (bytes.data(), bytes.size());
 }
 
+juce::File MeowcorderProcessor::makeDragFile() const
+{
+    if (ed.audio.frames() == 0) return {};
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Meowcorder drag"); if (! dir.createDirectory().wasOk()) return {};
+    for (auto& old : dir.findChildFiles (juce::File::findFiles, false, "*.wav")) if (old.getLastModificationTime() < juce::Time::getCurrentTime() - juce::RelativeTime::hours (1)) old.deleteFile();   // temp files do not pile up
+    juce::String name = soundName.containsIgnoreCase ("not saved") ? juce::String ("Meowcorder") : soundName.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_").trim();
+    if (name.isEmpty()) name = "Meowcorder";
+    const auto f = dir.getNonexistentChildFile (name, ".wav");
+    return saveWavRange (f, ed.rangeStart(), ed.rangeEnd(), exportBits) ? f : juce::File();
+}
+
 bool MeowcorderProcessor::saveWav (const juce::File& f, int bits, juce::String& error) const
 {
     if (ed.audio.frames() == 0) { error = "There is no sound to save."; return false; }

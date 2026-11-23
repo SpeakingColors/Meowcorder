@@ -89,6 +89,7 @@ public:
     bool loadFile (const juce::File&, juce::String& error);
     bool saveWav (const juce::File&, int bits, juce::String& error) const;
     bool saveWavRange (const juce::File&, size_t a, size_t b, int bits) const;
+    juce::File makeDragFile() const;                      // writes the selection (or the whole sound) as a WAV in a temp folder, for dragging out to the host or a folder
     double hostSampleRate() const { return hostSr; }
     static void resampleTo (mc::Audio&, double newSr);
     static void toMono (mc::Audio&);

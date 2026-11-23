@@ -203,7 +203,8 @@ class WaveView : public juce::Component
 {
 public:
     WaveView (MeowcorderProcessor& p, std::function<void()> changed) : proc (p), onChange (std::move (changed)) {}
-    int unit = 0; bool snapZero = false; std::function<void()> onZoom; bool showHits = true; bool bottom = true;   // bottom: paints its own background; views on top of it stay see-through
+    int unit = 0; bool snapZero = false; std::function<void()> onZoom, onDragOut;   // onDragOut: Alt and drag hands the sound to the host or a folder
+    bool showHits = true; bool bottom = true;   // bottom: paints its own background; views on top of it stay see-through
     // Pencil: draws single samples. Only works zoomed in far enough that one sample is at least half a pixel wide.
     bool pen = false;
     bool penUsable() const { return viewLen / std::max (1, getWidth()) <= 2.0; }
@@ -261,6 +262,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (frames() == 0) return; if (auto* top = getParentComponent()) top->grabKeyboardFocus();
+        dragOutArmed = e.mods.isAltDown() && ! pen && onDragOut; if (dragOutArmed) return;
         if (pen) { if (penUsable() && proc.ed.beginPen()) { penDown = true; penCh = e.y < getHeight() / 2 ? 0 : 1; penFrame = frameAt (e.x); penVal = penValue (e.y); proc.ed.pen (penCh, penFrame, penVal, penFrame, penVal); dirtyPeaks(); } return; }
         const size_t f = (size_t) juce::jlimit (0.0, frames(), frameAt (e.x));
         if (e.mods.isShiftDown() && (proc.ed.hasSelection() || proc.ed.cursor != 0)) { anchor = proc.ed.hasSelection() ? (f < (proc.ed.selA + proc.ed.selB) / 2 ? proc.ed.selB : proc.ed.selA) : proc.ed.cursor; proc.ed.setSelection (anchor, f); }
@@ -270,6 +272,7 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (frames() == 0) return;
+        if (dragOutArmed) { if (e.getDistanceFromDragStart() > 6) { dragOutArmed = false; onDragOut(); } return; }
         if (pen) { if (penDown) { const double f = frameAt (e.x); const float v = penValue (e.y); proc.ed.pen (penCh, penFrame, penVal, f, v); penFrame = f; penVal = v; dirtyPeaks(); } return; }
         if (e.getDistanceFromDragStart() > 3) dragged = true;
         if (! dragged && ! e.mods.isShiftDown()) return;
@@ -279,6 +282,7 @@ public:
     }
     void mouseUp (const juce::MouseEvent&) override
     {
+        if (dragOutArmed) { dragOutArmed = false; return; }
         if (penDown) { penDown = false; proc.audioChanged(); dirtyPeaks(); if (onChange) onChange(); return; }
         if (dragged && snapZero && proc.ed.hasSelection())
         {
@@ -312,7 +316,7 @@ private:
         }
     }
     MeowcorderProcessor& proc; std::function<void()> onChange; size_t anchor = 0; bool dragged = false;
-    bool penDown = false; int penCh = 0; double penFrame = 0; float penVal = 0.f;
+    bool dragOutArmed = false; bool penDown = false; int penCh = 0; double penFrame = 0; float penVal = 0.f;
     std::vector<float> pkMin[2], pkMax[2]; uint64_t cacheKey = ~0ull, transientsKey = ~0ull; std::vector<size_t> trans;
 };
 
@@ -366,7 +370,7 @@ class SpecView : public juce::Component
 public:
     enum Tool { toolMouse, toolSelect, toolScissors, toolCutter, toolEraser, toolCopy, toolPaste, toolAmp, toolPencil, toolCount };
     SpecView (MeowcorderProcessor& p, WaveView& w, std::function<void()> edited, std::function<void()> changed) : proc (p), wave (w), onEdited (std::move (edited)), onChange (std::move (changed)) {}
-    bool bottom = true; int tool = toolMouse; double ampDb = 6.0; int brush = 12; double penDb = -18.0;   // brush: half size in pixels, penDb: level of the drawn tone
+    std::function<void()> onDragOut; bool dragOutArmed = false; bool bottom = true; int tool = toolMouse; double ampDb = 6.0; int brush = 12; double penDb = -18.0;   // brush: half size in pixels, penDb: level of the drawn tone
      bool hasBox = false; mc::SRegion box { 0, 0, 20, 20 }; std::function<void (int)> setToolBack;
 
     static juce::Colour palette (float db)
@@ -399,6 +403,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (proc.ed.audio.frames() == 0) return; if (auto* top = getParentComponent()) top->grabKeyboardFocus();
+        dragOutArmed = e.mods.isAltDown() && onDragOut; if (dragOutArmed) return;
         p0 = e.getPosition(); p1 = p0; dragging = true;
         if (tool == toolMouse) { const size_t f = (size_t) juce::jlimit (0.0, wave.frames(), wave.frameAt (e.x)); anchor = f; proc.ed.setCursor (f); if (proc.isPlaying()) proc.setPlayhead ((double) f); onChange(); }
         if (tool == toolEraser && proc.ed.beginStroke ("Spectral eraser")) { strokeOpen = true; strokeDid = false; lastBrush = p0; paintBrush (p0, true); }
@@ -407,6 +412,7 @@ public:
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (dragOutArmed) { if (e.getDistanceFromDragStart() > 6) { dragOutArmed = false; onDragOut(); } return; }
         if (! dragging) return; p1 = e.getPosition();
         if (tool == toolEraser && strokeOpen) { if (std::hypot ((double) (p1.x - lastBrush.x), (double) (p1.y - lastBrush.y)) >= brush / 2.0) { lastBrush = p1; paintBrush (p1, false); } repaint(); return; }
         if (tool == toolPencil && strokeOpen) { penMove (wave.frameAt (e.x), hzAtY (e.y)); repaint(); return; }
@@ -415,6 +421,7 @@ public:
     }
     void mouseUp (const juce::MouseEvent& e) override
     {
+        if (dragOutArmed) { dragOutArmed = false; return; }
         if (! dragging) return; dragging = false; p1 = e.getPosition();
         if (strokeOpen) { strokeOpen = false; if (tool == toolPencil) penEnd(); if (strokeDid) { cacheKey = ~0ull; onEdited(); } else proc.ed.dropStroke(); repaint(); onChange(); return; }
         const bool tiny = std::abs (p1.x - p0.x) < 4 || std::abs (p1.y - p0.y) < 4; auto b = dragBox();
@@ -749,6 +756,7 @@ public:
     {
         setWantsKeyboardFocus (true); setSize (layout::kW, layout::kH);
         addAndMakeVisible (wave); addChildComponent (spec); addChildComponent (pitch); addAndMakeVisible (meters); addAndMakeVisible (live); addAndMakeVisible (ruler); addAndMakeVisible (overview);
+        wave.onDragOut = spec.onDragOut = [this] { startDragOut(); };
         wave.onZoom = [this] { ruler.repaint(); overview.repaint(); spec.repaint(); pitch.repaint(); refresh(); };
         wave.unit = 0; wave.audioReplaced();
         setBoundsOf (live, 55, 272, 1155, 33); setBoundsOf (wave, 55, 337, 1155, 459); setBoundsOf (spec, 55, 337, 1155, 459); setBoundsOf (pitch, 55, 337, 1155, 459); setBoundsOf (ruler, 55, 797, 1155, 21); setBoundsOf (overview, 55, 818, 1155, 33); setBoundsOf (meters, 1224, 68, 100, 778);
@@ -908,6 +916,11 @@ public:
         const bool specTools = layerOn[1] && (split || f == 1); for (auto& b : toolBtns) b->setVisible (specTools);
         if (specTools) toolHint = toolHints[juce::jlimit (0, (int) SpecView::toolCount - 1, spec.tool)];
         repaint (juce::Rectangle<int> (55, 300, 1155, 40)); refresh();
+    }
+    void startDragOut()
+    {
+        const auto f = p.makeDragFile(); if (f == juce::File()) return;
+        juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this);
     }
     void openSettings()
     {
@@ -1077,7 +1090,7 @@ public:
     void applyBubbles() { if (p.infoBubbles) { if (! tips) tips = std::make_unique<juce::TooltipWindow> (this, 600); } else tips.reset(); }
     void showShortcuts()
     {
-        juce::String t = "Space: play or stop\nEnter: record or stop recording\nL: loop\nG: grab the last seconds\nCtrl+Z / Ctrl+Y: undo / redo\nR: repeat last operation\nCtrl+X, C, V, Del: cut, copy, paste, delete\nT: crop   Z: snap to zero   Ctrl+A: select all\n+ / -: zoom   F: show everything   S: zoom to selection\nMouse wheel: scroll, Ctrl+wheel: zoom\nShift+letter: apply an operation (see Process menu)";
+        juce::String t = "Space: play or stop\nEnter: record or stop recording\nL: loop\nG: grab the last seconds\nCtrl+Z / Ctrl+Y: undo / redo\nR: repeat last operation\nCtrl+X, C, V, Del: cut, copy, paste, delete\nT: crop   Z: snap to zero   Ctrl+A: select all\n+ / -: zoom   F: show everything   S: zoom to selection\nMouse wheel: scroll, Ctrl+wheel: zoom\nShift+letter: apply an operation (see Process menu)\nAlt+drag on the waveform or the spectral view: drag the selection (or the whole sound) out as a WAV file, into the DAW or a folder";
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Keyboard shortcuts", t);
     }
     void showAbout()
