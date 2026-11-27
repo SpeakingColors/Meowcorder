@@ -1049,6 +1049,143 @@ root.DEMOS = { rngMk, makeDemo, makeMelody, makeWhistle, whistleBox, makeTake, t
 if (typeof module !== 'undefined' && module.exports) module.exports = root.DEMOS;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>// Meowcorder demo tracks: short arranged dance tracks made by code from generic melody grids of the Studio 87 music library
+// (16th-note grids, scientific pitch, C4 = MIDI 60). Nothing is downloaded. Used by the mockup (File, Demo sounds) and tools/render_demos.js.
+// Voices use polyBLEP saws (no aliasing); kick ducks the bass and leads; every track is 8 bars: intro, lead in, build, drop.
+(function (root) {
+'use strict';
+const MC = root.MC || require('./engine.js');
+const GRIDS = 
+{"euphoric-hs-fsm": ["C#5 - E5 F#5 - E5 C#5 - B4 - C#5 - A4 - B4 C#5", "D5 - F#5 A5 - F#5 E5 - D5 - E5 - F#5 - G#5 A5", "C#6 - B5 A5 - G#5 A5 - E5 - F#5 - A5 - B5 C#6", "B5 - - G#5 - E5 - F#5 - G#5 A5 G#5 F#5 E5 D5 C#5"], "screech-f-phrygian": [". . F2 - . . F2 Gb2 . . F2 - . C3 - Db3", ". . F2 - . . Ab2 Gb2 . . F2 - Eb2 F2 Gb2 F2"], "trance-anthem-fsm": ["C#5 - - A4 - B4 - C#5 - - E5 - C#5 - B4 A4", "D5 - - A4 - B4 - D5 - - F#5 - E5 - D5 -", "E5 - - C#5 - D5 - E5 - - A5 - G#5 - F#5 E5", "G#5 - - E5 - F#5 - G#5 - - E5 - B4 - C#5 D5"], "octave-bounce-bass-fsm": [". F#1 F#2 F#1 . F#1 C#2 F#2 . F#1 F#2 F#1 . E2 F#2 A2", ". D1 D2 D1 . D1 A1 D2 . D1 D2 D1 . C#2 D2 E2", ". A1 A2 A1 . A1 E2 A2 . A1 A2 A1 . G#2 A2 B2", ". E1 E2 E1 . E1 B1 E2 . E1 E2 B1 E1 G#1 B1 E2"], "gate-arp-dm": ["D4 A4 F4 D5 A4 F4 E5 A4 F4 D5 A4 F4 C5 A4 D5 A4", "Bb3 F4 D4 D5 F4 D4 C5 F4 D4 Bb4 F4 D4 A4 F4 Bb4 F4", "C4 G4 E4 E5 G4 E4 D5 G4 E4 C5 G4 E4 B4 G4 C5 G4", "A3 E4 C4 C5 E4 C4 B4 E4 C4 A4 E4 C4 G4 A4 B4 C5"], "happy-hardcore-singalong-am-170": ["E5 - C5 A4 - C5 D5 E5 - G5 - E5 - D5 C5 A4", "D5 - B4 G4 - B4 C5 D5 - G5 - F5 - E5 D5 B4", "C5 - A4 E4 - A4 B4 C5 - E5 - A5 - G5 E5 C5", "B4 B5 . G5 G4 . E5 E4 . D5 E5 G5 A5 G5 E5 D5"], "happy-kit-lead-fsm": ["C#5 . E5 F#5 . E5 . C#5 . B4 A4 . B4 . C#5 E5", "F#5 . E5 F#5 . A5 . F#5 . E5 C#5 . B4 . C#5 E5", "A5 - . G#5 A5 B5 . A5 . F#5 E5 . C#5 E5 F#5 A5", "B5 B4 . G#5 G#4 . E5 E4 . F#5 G#5 A5 B5 A5 G#5 E5"], "offbeat-bass-hc-fsm": [". . F#1 - . . F#1 - . . F#1 - . . F#2 E2", ". . D1 - . . D1 - . . D1 - . . D2 C#2", ". . A1 - . . A1 - . . A1 - . . A2 G#2", ". . E1 - . . E1 - . . E1 F#1 G#1 A1 B1 C#2"], "dnb-reese-fm": ["F1 - - Ab1 - - Bb1 - C2 - F1 - Eb1 - Db1 -"], "dnb-anthem-lead-fm": ["C5 - - G5 - - Ab5 - G5 - Eb5 - F5 - C5 D5"], "stadium-anthem-kit-d-bass": [". G1 - G2 . G1 D2 - . G1 - G2 . D2 G2 A2", ". A1 - A2 . A1 E2 - . A1 - A2 . E2 A2 B2", ". B1 - B2 . B1 F#2 - . B1 - B2 . F#2 A2 B2", ". F#1 - F#2 . F#1 C#2 - . F#1 A1 C#2 E2 D2 C#2 A1"], "stadium-anthem-kit-d-lead": ["F#5 - . D5 - . B4 - D5 - . F#5 - . A5 F#5", "E5 - . C#5 - . A4 - C#5 - . E5 - . F#5 E5", "D5 - . B4 - . F#4 - B4 - . D5 - . F#5 A5", "E5 - . C#5 - . A4 - B4 - C#5 - D5 - E5 F#5"], "acid-f-phrygian-132": ["F2 F3 F2 Gb2 C3 . F2 Ab2 F3 Eb3 C3 Gb2 F2 F3 Eb3 C3"], "acid-hard-fsharp-phrygian-148": ["F#2 F#3 G2 F#2 C#3 . F#2 D3 C#3 B2 A2 G2 F#2 F#3 E3 C#3", "F#2 F#3 G2 F#2 E3 . D3 C#3 F#3 G3 F#3 E3 D3 C#3 B2 G2"], "melodic-techno-dm-sub": [". D1 D1 D1 . D1 D1 D1 . D1 D1 D1 . F1 E1 C1"], "melodic-techno-dm-arp": ["D4 F4 A4 D4 F4 A4 D4 F4 A4 D5 A4 F4 E4 F4 A4 C5", "Bb3 D4 G4 Bb3 D4 G4 Bb3 D4 G4 Bb4 G4 D4 C4 D4 F4 A4"]};
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function parseGrid(bars) { // -> [{step, len, midi}] over bars.length*16 steps
+  const ev = []; let cur = null, step = 0;
+  for (const bar of bars) for (const tok of bar.trim().split(/\s+/)) {
+    if (tok === '.') { cur = null; }
+    else if (tok === '-') { if (cur) cur.len++; }
+    else { const m = /^([A-G])(#|b)?(-?\d)$/.exec(tok); if (!m) { cur = null; } else { cur = { step, len: 1, midi: 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) }; ev.push(cur); } }
+    step++;
+  }
+  return { ev, steps: step };
+}
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function blep(p, dt) { if (p < dt) { p /= dt; return p + p - p * p - 1; } if (p > 1 - dt) { p = (p - 1) / dt; return p * p + p + p + 1; } return 0; }
+function rngMk(s) { let x = s >>> 0; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+
+// voices: add one note into stereo buffers (l, r) from sample i0, n samples held, release rel samples
+const VOICES = {
+  super(l, r, i0, n, rel, f, g, sr, o) { // 5 detuned saws spread left to right, two one-pole low passes per side, soft attack
+    const det = [-.2, -.09, 0, .1, .21].map(x => x * (o.det || 1)), pan = [-.7, -.3, 0, .3, .7], ph = det.map((_, k) => (k * .21) % 1), cut = 1 - Math.exp(-2 * Math.PI * (o.cut || 5200) / sr);
+    let a1 = 0, a2 = 0, b1 = 0, b2 = 0; const tot = n + rel;
+    for (let i = 0; i < tot && i0 + i < l.length; ++i) {
+      const e = Math.min(1, i / (o.att || 160)) * (i < n ? 1 : Math.exp(-(i - n) / (rel / 4.5)));
+      let a = 0, b = 0;
+      for (let k = 0; k < 5; ++k) { const dt = f * Math.pow(2, det[k] / 12 * .5) / sr; ph[k] += dt; if (ph[k] >= 1) ph[k] -= 1; const v = 2 * ph[k] - 1 - blep(ph[k], dt); a += v * (.55 - pan[k] * .45); b += v * (.55 + pan[k] * .45); }
+      a1 += (a - a1) * cut; a2 += (a1 - a2) * cut; b1 += (b - b1) * cut; b2 += (b1 - b2) * cut;
+      l[i0 + i] += a2 * e * g * .3; r[i0 + i] += b2 * e * g * .3;
+    }
+  },
+  bass(l, r, i0, n, rel, f, g, sr, o) { // saw + sine sub, low pass, short release
+    let p = 0, q = 0, s = 0; const dt = f / sr, cut = 1 - Math.exp(-2 * Math.PI * (o.cut || 700) / sr), tot = n + rel;
+    for (let i = 0; i < tot && i0 + i < l.length; ++i) {
+      p += dt; if (p >= 1) p -= 1; q += dt * .5; if (q >= 1) q -= 1;
+      const saw = 2 * p - 1 - blep(p, dt); s += (saw - s) * cut; const e = Math.min(1, i / 60) * (i < n ? 1 : Math.exp(-(i - n) / (rel / 5)));
+      const y = (s * .7 + Math.sin(2 * Math.PI * q) * .8) * e * g * .5; l[i0 + i] += y; r[i0 + i] += y;
+    }
+  },
+  acid(l, r, i0, n, rel, f, g, sr, o) { // saw into a resonant low pass (state variable), decaying cutoff
+    let p = 0, lo = 0, bp = 0; const dt = f / sr, tot = n + rel, q = o.res || .18;
+    for (let i = 0; i < tot && i0 + i < l.length; ++i) {
+      p += dt; if (p >= 1) p -= 1; const x = 2 * p - 1 - blep(p, dt), fc = (o.cut || 380) + (o.env || 2600) * Math.exp(-i / (.09 * sr)), F = 2 * Math.sin(Math.PI * Math.min(.2, fc / sr));
+      lo += F * bp; const hi = x - lo - q * bp; bp += F * hi; const e = Math.min(1, i / 40) * (i < n ? 1 : Math.exp(-(i - n) / (rel / 5)));
+      const y = Math.tanh(lo * 1.6) * e * g * .45; l[i0 + i] += y; r[i0 + i] += y;
+    }
+  },
+  pluck(l, r, i0, n, rel, f, g, sr, o) { // two saws, low pass that closes fast: classic trance pluck
+    let p = [0, .37], s = 0; const dt = f / sr, tot = n + rel;
+    for (let i = 0; i < tot && i0 + i < l.length; ++i) {
+      let x = 0; for (let k = 0; k < 2; ++k) { const d = dt * (k ? 1.004 : .997); p[k] += d; if (p[k] >= 1) p[k] -= 1; x += 2 * p[k] - 1 - blep(p[k], d); }
+      const fc = 500 + 5500 * Math.exp(-i / (.12 * sr)), c = 1 - Math.exp(-2 * Math.PI * fc / sr); s += (x - s) * c;
+      const e = Math.min(1, i / 30) * Math.exp(-i / (.32 * sr)) * (i < n ? 1 : Math.exp(-(i - n) / (rel / 5))); const y = s * e * g * .4, pn = ((i0 + i) / 997 % 1 - .5) * .0; l[i0 + i] += y; r[i0 + i] += y;
+    }
+  }
+};
+// drums
+function kickAt(l, r, i0, sr, hard, g) {
+  const L = Math.floor((hard ? .42 : .3) * sr); let ph = 0;
+  for (let i = 0; i < L && i0 + i < l.length; ++i) {
+    const t = i / sr, fr = (hard ? 52 : 46) + (hard ? 420 : 170) * Math.exp(-t * (hard ? 22 : 30)); ph += 2 * Math.PI * fr / sr;
+    let y = Math.sin(ph) * Math.exp(-t * (hard ? 5.5 : 9)); if (hard) y = Math.tanh(y * 3.2) * .85; else y *= 1;
+    if (i < 90) y += (i % 2 ? -1 : 1) * .25 * Math.exp(-i / 18); y *= Math.min(1, i / 8) * g; l[i0 + i] += y; r[i0 + i] += y;
+  }
+}
+function noiseHit(l, r, i0, sr, len, hp, g, decay, rnd, pan) { // high passed noise: hats, claps
+  let lp = 0, hpS = 0; const L = Math.floor(len * sr), c = 1 - Math.exp(-2 * Math.PI * hp / sr);
+  for (let i = 0; i < L && i0 + i < l.length; ++i) { const n = rnd() * 2 - 1; lp += (n - lp) * c; const h = n - lp, e = Math.exp(-i / (decay * sr)) * Math.min(1, i / 12), y = h * e * g; l[i0 + i] += y * (1 - pan); r[i0 + i] += y * (1 + pan); }
+}
+function clapAt(l, r, i0, sr, g, rnd) { for (const d of [0, .011, .022]) noiseHit(l, r, i0 + Math.floor(d * sr), sr, .02, 1100, g * .5, .006, rnd, 0); noiseHit(l, r, i0 + Math.floor(.03 * sr), sr, .2, 900, g * .55, .06, rnd, 0); }
+function snareAt(l, r, i0, sr, g, rnd) { noiseHit(l, r, i0, sr, .2, 1800, g, .05, rnd, 0); let ph = 0; for (let i = 0; i < .12 * sr && i0 + i < l.length; ++i) { ph += 2 * Math.PI * (190 + 90 * Math.exp(-i / (.02 * sr))) / sr; const y = Math.sin(ph) * Math.exp(-i / (.035 * sr)) * g * .6; l[i0 + i] += y; r[i0 + i] += y; } }
+
+// spec: { bpm, name, hard, kick:'four'|'dnb', clap:true, hatOpen:true, hat16:true, bass:{grid,voice,gain,opt,octave}, lead:{...}, lead2:{...} }
+function renderTrack(spec, sr) {
+  const bars = 8, spb = 60 / spec.bpm * 4, step = spb / 16, len = Math.floor((bars * spb + .9) * sr), rnd = rngMk(spec.seed || 9);
+  const L = new Float32Array(len), R = new Float32Array(len), bl = new Float32Array(len), br = new Float32Array(len), ll = new Float32Array(len), lr = new Float32Array(len);
+  const S = k => Math.floor(k * step * sr), kicks = [];
+  const place = (cfg, from, to, bufL, bufR) => { // lay a grid over bars [from, to)
+    const gr = parseGrid(GRIDS[cfg.grid]), total = gr.steps;
+    for (let st0 = from * 16; st0 < to * 16; st0 += total) for (const e of gr.ev) {
+      const st = st0 + e.step; if (st >= to * 16) continue; const nl = Math.min(e.len, to * 16 - st), n = Math.max(40, Math.floor(nl * step * sr * (cfg.gate || .96))), rel = Math.floor((cfg.rel || .09) * sr);
+      VOICES[cfg.voice](bufL, bufR, S(st), n, rel, mtof(e.midi + 12 * (cfg.oct || 0)), cfg.gain, sr, cfg.opt || {});
+    }
+  };
+  // arrangement: bars 0-1 drums and bass, 2-5 lead, 6 build (kick out on the last beat), 7 drop with lead2
+  place(spec.bass, 0, bars, bl, br);
+  place(spec.lead, 2, 7, ll, lr);
+  if (spec.lead2) place(spec.lead2, 4, 7, ll, lr);
+  place(spec.lead, 7, 8, ll, lr); if (spec.lead2) place(spec.lead2, 7, 8, ll, lr);
+  // drums
+  const ks = spec.kick === 'dnb' ? [0, 10] : [0, 4, 8, 12];
+  for (let b = 0; b < bars; ++b) {
+    for (const k of ks) { if (b === 6 && k >= 12 && spec.kick !== 'dnb') continue; const i0 = S(b * 16 + k); kicks.push(i0); kickAt(L, R, i0, sr, spec.hard, 1); }
+    if (spec.kick === 'dnb') for (const k of [4, 12]) snareAt(L, R, S(b * 16 + k), sr, .7, rnd);
+    else if (spec.clap && b >= 1) for (const k of [4, 12]) clapAt(L, R, S(b * 16 + k), sr, .6, rnd);
+    if (spec.hatOpen !== false) for (const k of [2, 6, 10, 14]) if (!(b === 6 && k === 14)) noiseHit(L, R, S(b * 16 + k), sr, .12, 7000, .22, .045, rnd, .12);
+    if (spec.hat16 || spec.kick === 'dnb') for (let k = 0; k < 16; ++k) if (spec.kick === 'dnb' ? k % 2 === 0 || k % 4 === 3 : k % 2 === 1) noiseHit(L, R, S(b * 16 + k), sr, .035, 8000, .09 + (k % 4 === 2 ? .04 : 0), .01, rnd, -.15);
+  }
+  // snare roll and riser in bar 6
+  for (let k = 0; k < 16; ++k) { const g = .25 + .5 * k / 16; if (k >= 8 && (k % 2 === 0 || k >= 12)) snareAt(L, R, S(6 * 16 + k), sr, g, rnd); }
+  { let lp = 0; const a0 = S(5 * 16 + 8), a1 = S(7 * 16 - 1); for (let i = a0; i < a1; ++i) { const u = (i - a0) / (a1 - a0), fc = 300 + 7000 * u * u, c = 1 - Math.exp(-2 * Math.PI * fc / sr), nn = rnd() * 2 - 1; lp += (nn - lp) * c; const y = (nn - lp) * u * u * .22; L[i] += y; R[i] += y * .96; } }
+  // sidechain: gain dips at each kick and recovers in about 140 ms; ducks bass and leads
+  const duck = new Float32Array(len).fill(1), rec = Math.floor(.14 * sr);
+  for (const k of kicks) for (let i = 0; i < rec && k + i < len; ++i) { const d = .25 + .75 * Math.pow(i / rec, 1.6); if (d < duck[k + i]) duck[k + i] = d; }
+  const hpL = []; let o = new MC.Audio(sr, len);
+  for (let i = 0; i < len; ++i) { const d = duck[i]; o.l[i] = L[i] + (bl[i] + ll[i] * (spec.leadDuck === undefined ? 1 : spec.leadDuck)) * d + ll[i] * (1 - (spec.leadDuck === undefined ? 1 : spec.leadDuck)); o.r[i] = R[i] + (br[i] + lr[i] * (spec.leadDuck === undefined ? 1 : spec.leadDuck)) * d + lr[i] * (1 - (spec.leadDuck === undefined ? 1 : spec.leadDuck)); }
+  // gentle glue: soft clip, then a short fade out of the tail, peak to about -3 dBFS
+  let pk = 0; for (let i = 0; i < len; ++i) { o.l[i] = Math.tanh(o.l[i] * .9); o.r[i] = Math.tanh(o.r[i] * .9); pk = Math.max(pk, Math.abs(o.l[i]), Math.abs(o.r[i])); }
+  const g = pk > 0 ? .7 / pk : 1, fadeN = Math.floor(.5 * sr); for (let i = 0; i < len; ++i) { const f = Math.min(1, (len - 1 - i) / fadeN); o.l[i] *= g * f; o.r[i] *= g * f; }
+  return o;
+}
+
+const TRACKS = [
+  { id: 'hardstyle', title: 'Euphoric hardstyle, 150 bpm, F# minor', bpm: 150, hard: true, clap: true, seed: 3, hat16: false,
+    bass: { grid: 'octave-bounce-bass-fsm', voice: 'bass', gain: 1, oct: -1, opt: { cut: 520 } }, lead: { grid: 'euphoric-hs-fsm', voice: 'super', gain: 3, opt: { cut: 4800, det: 1.3 } } },
+  { id: 'trance', title: 'Uplifting trance, 138 bpm, F# minor', bpm: 138, clap: true, seed: 5, hat16: true,
+    bass: { grid: 'octave-bounce-bass-fsm', voice: 'bass', gain: .95, opt: { cut: 650 } }, lead: { grid: 'trance-anthem-fsm', voice: 'super', gain: 1.9, opt: { cut: 5600, det: 1 } } },
+  { id: 'happy-hardcore', title: 'Happy hardcore, 170 bpm, F# minor', bpm: 170, clap: true, seed: 7, hat16: true,
+    bass: { grid: 'offbeat-bass-hc-fsm', voice: 'bass', gain: .95, opt: { cut: 900 } }, lead: { grid: 'happy-kit-lead-fsm', voice: 'super', gain: 1.8, opt: { cut: 6200, det: 1.2 } } },
+  { id: 'dnb', title: 'Drum and bass, 174 bpm, F minor', bpm: 174, kick: 'dnb', seed: 11,
+    bass: { grid: 'dnb-reese-fm', voice: 'bass', gain: 1, oct: 0, opt: { cut: 520 } }, lead: { grid: 'dnb-anthem-lead-fm', voice: 'super', gain: 1.7, opt: { cut: 4200, det: .8 } } },
+  { id: 'prog-house', title: 'Progressive house, 128 bpm, D major', bpm: 128, clap: true, seed: 13, hat16: true,
+    bass: { grid: 'stadium-anthem-kit-d-bass', voice: 'bass', gain: .95, opt: { cut: 600 } }, lead: { grid: 'stadium-anthem-kit-d-lead', voice: 'pluck', gain: 2 }, lead2: { grid: 'stadium-anthem-kit-d-lead', voice: 'super', gain: 1, oct: 0, opt: { cut: 3800, det: .8 } } },
+  { id: 'acid', title: 'Hard acid, 148 bpm, F# phrygian', bpm: 148, hard: true, clap: true, seed: 17, hat16: true, leadDuck: .5,
+    bass: { grid: 'acid-hard-fsharp-phrygian-148', voice: 'bass', gain: .8, oct: -1, opt: { cut: 420 } }, lead: { grid: 'acid-hard-fsharp-phrygian-148', voice: 'acid', gain: 2.4, oct: 0, opt: { cut: 320, env: 2800, res: .16 } } }
+];
+function makeTrack(id, sr) { const t = TRACKS.find(x => x.id === id); return renderTrack(t, sr); }
+
+root.DEMOTRACKS = { TRACKS, makeTrack, parseGrid, GRIDS };
+if (typeof module !== 'undefined' && module.exports) module.exports = root.DEMOTRACKS;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script>window.MC_OPS = [{"id":"gain","name":"Gain","group":"Level","tip":"Makes the selection louder or quieter by a fixed amount.","changesLength":false,"params":[{"id":"gain","name":"Gain","lo":-60.0,"hi":24.0,"def":0.0,"unit":"dB","tip":"Change in level. Plus 6 dB is about twice as loud.","choice":false,"choices":[]}]},{"id":"normalize","name":"Normalize","group":"Level","tip":"Sets the level of the selection to a target. Never pushes the peak above 0 dBFS.","changesLength":false,"params":[{"id":"target","name":"Target","lo":-36.0,"hi":0.0,"def":-1.0,"unit":"dB","tip":"Level to reach.","choice":false,"choices":[]},{"id":"mode","name":"Measure","lo":0.0,"hi":1.0,"def":0.0,"unit":"","tip":"Peak: loudest sample. RMS: average loudness, then limited so the peak stays under 0 dBFS.","choice":true,"choices":["Peak","RMS"]}]},{"id":"fadeIn","name":"Fade in","group":"Level","tip":"Starts silent and rises to full level across the selection.","changesLength":false,"params":[{"id":"curve","name":"Curve","lo":0.25,"hi":4.0,"def":1.0,"unit":"x","tip":"1 is straight. Above 1 stays quiet longer, below 1 comes up fast.","choice":false,"choices":[]}]},{"id":"fadeOut","name":"Fade out","group":"Level","tip":"Falls from full level to silence across the selection.","changesLength":false,"params":[{"id":"curve","name":"Curve","lo":0.25,"hi":4.0,"def":1.0,"unit":"x","tip":"1 is straight. Above 1 stays loud longer, below 1 drops fast.","choice":false,"choices":[]}]},{"id":"reverse","name":"Reverse","group":"Edit","tip":"Plays the selection backwards.","changesLength":false,"params":[]},{"id":"invert","name":"Invert polarity","group":"Edit","tip":"Flips the wave upside down. Sounds the same alone, cancels against the original.","changesLength":false,"params":[]},{"id":"dcRemove","name":"Remove DC offset","group":"Edit","tip":"Centres the wave on zero. Removes a constant push that wastes headroom.","changesLength":false,"params":[]},{"id":"silence","name":"Silence","group":"Edit","tip":"Replaces the selection with silence, same length.","changesLength":false,"params":[]},{"id":"mono","name":"Make mono","group":"Stereo","tip":"Turns the selection into one channel on both sides.","changesLength":false,"params":[{"id":"mode","name":"Source","lo":0.0,"hi":2.0,"def":0.0,"unit":"","tip":"Sum of both sides, or only the left, or only the right.","choice":true,"choices":["Sum","Left","Right"]}]},{"id":"pan","name":"Balance","group":"Stereo","tip":"Moves the stereo image left or right. The quieter side goes down, the other stays.","changesLength":false,"params":[{"id":"balance","name":"Balance","lo":-100.0,"hi":100.0,"def":0.0,"unit":"%","tip":"Negative is left, positive is right.","choice":false,"choices":[]}]},{"id":"rate","name":"Pitch and speed","group":"Time","tip":"Plays the selection faster or slower. Pitch and length change together, like tape.","changesLength":true,"params":[{"id":"semis","name":"Pitch","lo":-24.0,"hi":24.0,"def":0.0,"unit":"st","tip":"Up makes it shorter and higher, down makes it longer and lower.","choice":false,"choices":[]},{"id":"fine","name":"Fine","lo":-100.0,"hi":100.0,"def":0.0,"unit":"ct","tip":"Fine tune in cents.","choice":false,"choices":[]}]},{"id":"bitcrush","name":"Bitcrusher","group":"Colour","tip":"Lo-fi: fewer bits and a lower sample rate.","changesLength":false,"params":[{"id":"bits","name":"Bits","lo":1.0,"hi":16.0,"def":8.0,"unit":"","tip":"Resolution. Lower is rougher.","choice":false,"choices":[]},{"id":"down","name":"Downsample","lo":1.0,"hi":64.0,"def":1.0,"unit":"x","tip":"Keeps one sample out of this many and holds it.","choice":false,"choices":[]},{"id":"dither","name":"Dither","lo":0.0,"hi":1.0,"def":0.0,"unit":"","tip":"Adds a little noise before rounding so quiet parts stay smoother.","choice":true,"choices":["Off","On"]},{"id":"mix","name":"Mix","lo":0.0,"hi":100.0,"def":100.0,"unit":"%","tip":"Blend with the original.","choice":false,"choices":[]}]},{"id":"drive","name":"Drive","group":"Colour","tip":"Three analog style stages, the same as PurrOne: Drive, Transistor and Fuzz. Level matched.","changesLength":false,"params":[{"id":"drive","name":"Drive","lo":0.0,"hi":100.0,"def":30.0,"unit":"%","tip":"Symmetric clip. Odd harmonics, bright.","choice":false,"choices":[]},{"id":"transistor","name":"Transistor","lo":0.0,"hi":100.0,"def":0.0,"unit":"%","tip":"Asymmetric stage. Even harmonics, warm.","choice":false,"choices":[]},{"id":"fuzz","name":"Fuzz","lo":0.0,"hi":100.0,"def":0.0,"unit":"%","tip":"Lopsided hard fuzz.","choice":false,"choices":[]}]},{"id":"eq","name":"EQ","group":"Tone","tip":"Low shelf at 120 Hz, a bell and a high shelf at 8 kHz.","changesLength":false,"params":[{"id":"lowG","name":"Low","lo":-18.0,"hi":18.0,"def":0.0,"unit":"dB","tip":"Low shelf gain.","choice":false,"choices":[]},{"id":"midG","name":"Mid","lo":-18.0,"hi":18.0,"def":0.0,"unit":"dB","tip":"Bell gain.","choice":false,"choices":[]},{"id":"midF","name":"Mid Hz","lo":100.0,"hi":8000.0,"def":1000.0,"unit":"Hz","tip":"Bell frequency.","choice":false,"choices":[]},{"id":"midQ","name":"Mid Q","lo":0.3,"hi":8.0,"def":1.0,"unit":"","tip":"Bell width. Higher is narrower.","choice":false,"choices":[]},{"id":"highG","name":"High","lo":-18.0,"hi":18.0,"def":0.0,"unit":"dB","tip":"High shelf gain.","choice":false,"choices":[]}]},{"id":"filter","name":"Filter","group":"Tone","tip":"Low pass, high pass or band pass.","changesLength":false,"params":[{"id":"type","name":"Type","lo":0.0,"hi":2.0,"def":0.0,"unit":"","tip":"Which part of the sound is kept.","choice":true,"choices":["LP","HP","BP"]},{"id":"cutoff","name":"Cutoff","lo":20.0,"hi":20000.0,"def":1000.0,"unit":"Hz","tip":"Filter frequency.","choice":false,"choices":[]},{"id":"reso","name":"Reso","lo":0.5,"hi":12.0,"def":0.7,"unit":"","tip":"Resonance at the cutoff.","choice":false,"choices":[]}]},{"id":"delay","name":"Delay","group":"Space","tip":"Echoes. The tail can be added after the selection so it rings out.","changesLength":true,"params":[{"id":"time","name":"Time","lo":1.0,"hi":2000.0,"def":250.0,"unit":"ms","tip":"Time between echoes.","choice":false,"choices":[]},{"id":"feedback","name":"Feedback","lo":0.0,"hi":95.0,"def":40.0,"unit":"%","tip":"How much of each echo feeds the next one.","choice":false,"choices":[]},{"id":"mix","name":"Mix","lo":0.0,"hi":100.0,"def":35.0,"unit":"%","tip":"Amount of echo.","choice":false,"choices":[]},{"id":"tail","name":"Add tail","lo":0.0,"hi":10.0,"def":0.0,"unit":"s","tip":"Extra silence added after the selection so the echoes can finish.","choice":false,"choices":[]}]},{"id":"chorus","name":"Chorus","group":"Space","tip":"Thickens by mixing in slightly detuned copies.","changesLength":false,"params":[{"id":"rate","name":"Rate","lo":0.05,"hi":5.0,"def":0.6,"unit":"Hz","tip":"Speed of the movement.","choice":false,"choices":[]},{"id":"depth","name":"Depth","lo":0.0,"hi":10.0,"def":3.0,"unit":"ms","tip":"Size of the movement.","choice":false,"choices":[]},{"id":"mix","name":"Mix","lo":0.0,"hi":100.0,"def":50.0,"unit":"%","tip":"Amount of effect.","choice":false,"choices":[]}]},{"id":"phaser","name":"Phaser","group":"Space","tip":"Sweeping notches that move up and down.","changesLength":false,"params":[{"id":"rate","name":"Rate","lo":0.05,"hi":5.0,"def":0.4,"unit":"Hz","tip":"Speed of the sweep.","choice":false,"choices":[]},{"id":"depth","name":"Depth","lo":0.0,"hi":100.0,"def":70.0,"unit":"%","tip":"How far the sweep travels.","choice":false,"choices":[]},{"id":"feedback","name":"Feedback","lo":0.0,"hi":90.0,"def":40.0,"unit":"%","tip":"Sharper notches.","choice":false,"choices":[]},{"id":"stages","name":"Stages","lo":2.0,"hi":12.0,"def":6.0,"unit":"","tip":"More stages, more notches. Even numbers only.","choice":false,"choices":[]},{"id":"mix","name":"Mix","lo":0.0,"hi":100.0,"def":50.0,"unit":"%","tip":"Amount of effect.","choice":false,"choices":[]}]},{"id":"reverb","name":"Reverb","group":"Space","tip":"A room around the sound. The tail can be added so it rings out.","changesLength":true,"params":[{"id":"size","name":"Size","lo":0.0,"hi":100.0,"def":50.0,"unit":"%","tip":"Room size.","choice":false,"choices":[]},{"id":"damp","name":"Damping","lo":0.0,"hi":100.0,"def":40.0,"unit":"%","tip":"Higher darkens the tail.","choice":false,"choices":[]},{"id":"mix","name":"Mix","lo":0.0,"hi":100.0,"def":30.0,"unit":"%","tip":"Amount of reverb.","choice":false,"choices":[]},{"id":"tail","name":"Add tail","lo":0.0,"hi":10.0,"def":2.0,"unit":"s","tip":"Extra silence added after the selection so the reverb can finish.","choice":false,"choices":[]}]},{"id":"compressor","name":"Compressor","group":"Dynamics","tip":"Turns down what is above the threshold.","changesLength":false,"params":[{"id":"thresh","name":"Threshold","lo":-60.0,"hi":0.0,"def":-18.0,"unit":"dB","tip":"Level where it starts to work.","choice":false,"choices":[]},{"id":"ratio","name":"Ratio","lo":1.0,"hi":20.0,"def":3.0,"unit":":1","tip":"How hard it pushes down.","choice":false,"choices":[]},{"id":"attack","name":"Attack","lo":0.1,"hi":200.0,"def":10.0,"unit":"ms","tip":"How fast it reacts.","choice":false,"choices":[]},{"id":"release","name":"Release","lo":5.0,"hi":2000.0,"def":120.0,"unit":"ms","tip":"How fast it lets go.","choice":false,"choices":[]},{"id":"makeup","name":"Makeup","lo":-12.0,"hi":24.0,"def":0.0,"unit":"dB","tip":"Level added after compression.","choice":false,"choices":[]}]},{"id":"limiter","name":"Limiter","group":"Dynamics","tip":"Stops peaks from going above the ceiling. Looks ahead, so nothing gets through.","changesLength":false,"params":[{"id":"ceiling","name":"Ceiling","lo":-24.0,"hi":0.0,"def":-1.0,"unit":"dB","tip":"Highest level allowed.","choice":false,"choices":[]},{"id":"release","name":"Release","lo":5.0,"hi":500.0,"def":60.0,"unit":"ms","tip":"How fast it lets go.","choice":false,"choices":[]}]},{"id":"gate","name":"Noise gate","group":"Dynamics","tip":"Silences what is below the threshold.","changesLength":false,"params":[{"id":"thresh","name":"Threshold","lo":-90.0,"hi":0.0,"def":-50.0,"unit":"dB","tip":"Level below which the sound is turned down.","choice":false,"choices":[]},{"id":"attack","name":"Attack","lo":0.1,"hi":100.0,"def":2.0,"unit":"ms","tip":"How fast it opens.","choice":false,"choices":[]},{"id":"hold","name":"Hold","lo":0.0,"hi":500.0,"def":40.0,"unit":"ms","tip":"How long it stays open after the sound dips.","choice":false,"choices":[]},{"id":"release","name":"Release","lo":1.0,"hi":2000.0,"def":120.0,"unit":"ms","tip":"How fast it closes.","choice":false,"choices":[]},{"id":"range","name":"Range","lo":-90.0,"hi":0.0,"def":-90.0,"unit":"dB","tip":"How far it turns the sound down when closed.","choice":false,"choices":[]}]},{"id":"trimSilence","name":"Trim silence","group":"Edit","tip":"Cuts quiet parts off the start and end.","changesLength":true,"params":[{"id":"thresh","name":"Threshold","lo":-90.0,"hi":-10.0,"def":-60.0,"unit":"dB","tip":"Anything quieter than this counts as silence.","choice":false,"choices":[]}]},{"id":"loopXfade","name":"Make loop","group":"Time","tip":"Blends the end into the start so the selection repeats without a click. Becomes a little shorter.","changesLength":true,"params":[{"id":"xfade","name":"Crossfade","lo":1.0,"hi":500.0,"def":50.0,"unit":"ms","tip":"Length of the blend.","choice":false,"choices":[]}]}];</script>
 <script>
 (function () {
@@ -1693,6 +1830,7 @@ const DEMO_SOUNDS = {
   whistle: ['Whistle on a pad (erase it in the spectral view)', 'demo whistle', () => DEMOS.makeWhistle(demo.sr)],
   flat: ['Melody 40 cents flat (fix it in the pitch view)', 'demo flat melody', () => makeMelody(demo.sr, -40)],
   take: ['Take with a click and a long silence (clean it up)', 'demo take', () => DEMOS.makeTake(demo.sr)] };
+DEMOTRACKS.TRACKS.forEach(t => { DEMO_SOUNDS['track-' + t.id] = ['Track: ' + t.title, 'demo track, ' + t.id, () => DEMOTRACKS.makeTrack(t.id, demo.sr)]; });
 const loadDemo = kind => { const d = DEMO_SOUNDS[kind] || DEMO_SOUNDS.loop; loadSound(d[2](), d[1] + ', not saved', 'Load ' + d[1]); };
 
 // ---------- buttons ----------
@@ -1718,7 +1856,7 @@ function openSettings() {
   modal('Settings', `<label class="row"><input type="checkbox" id="sTip" ${tipOn ? 'checked' : ''}> Info bubbles (after 1 second)</label><label class="row"><input type="checkbox" id="sPow" ${powerSave ? 'checked' : ''}> Power saving (slower drawing)</label><label class="row"><input type="checkbox" id="sHit" ${showHits ? 'checked' : ''}> Mark hits (orange ticks) on the waveform</label><label class="row"><input type="checkbox" id="sDit" ${state.dither ? 'checked' : ''}> Dither when the bit depth is reduced</label><h4>Play keys</h4><div class="hint">Each way of starting playback has its own rule: where it starts, and what it does when you press it again while playing.</div><div class="row2"><span></span><span class="hint">Starts</span><span class="hint">Pressed again</span></div>${row('pb', 'Play button', 'button')}${row('sp', 'Space bar', 'space')}${row('ss', 'Shift + Space', 'shift')}<div class="kbdnote">Keys work while the Meowcorder window has the focus. In a DAW, the host may keep some keys for itself.</div>`,
     [['Reset window size', () => { setZoom(1); return false; }], ['Close', m => { tipOn = $('#sTip', m).checked; powerSave = $('#sPow', m).checked; showHits = $('#sHit', m).checked; state.dither = $('#sDit', m).checked; [['pb', 'button'], ['sp', 'space'], ['ss', 'shift']].forEach(([id, w]) => { play[w] = [$('#' + id + 'S', m).value, $('#' + id + 'A', m).value]; }); saveSet(); syncPlay(); state.ver++; changed(); }, 'on']]);
 }
-function openAbout() { modal('About & Support', `<p><b>Meowcorder</b> by Studio 87, version 0.1 design mockup.</p><p>Free and open source (AGPL-3.0-or-later). It collects nothing and makes no network calls. The microphone is only used after you choose it and press Record. The button below only opens a link when you click it.</p><p>Nothing leaves this page: recordings stay in memory until you save a file.</p><p><a class="btn" href="https://ko-fi.com/studio87" target="_blank" rel="noopener">Support on Ko-fi</a></p>`, [['Close', null, 'on']]); }
+function openAbout() { modal('About & Support', `<p><b>Meowcorder</b> by Studio 87, version 0.1 design mockup.</p><p>Free and open source (AGPL-3.0-or-later). It collects nothing and makes no network calls. The microphone is only used after you choose it and press Record. The button below only opens a link when you click it.</p><p>Nothing leaves this page: recordings stay in memory until you save a file.</p><p><a class="btn" href="https://ko-fi.com/studio87" target="_blank" rel="noopener">Support on Ko-fi</a> <a class="btn" href="studio87://open?product=Meowcorder" data-tip="Opens Studio 87 Gear Updater to check this plugin for updates. Nothing is sent anywhere. If it is not installed, the GitHub page opens instead.">Open Studio 87 Gear Updater</a> <a class="btn" href="https://github.com/SpeakingColors/Meowcorder" target="_blank" rel="noopener" data-tip="Opens this plugin&#39;s home page on GitHub in your browser. Nothing is sent by the plugin.">Open on GitHub</a></p>`, [['Close', null, 'on']]); }
 function askBpm() {
   modal('Sample tempo', `<p>Tempo of this sound in beats per minute (4/4).</p><input type="text" id="bpmIn" value="${sampleBpm() ? sampleBpm().toFixed(1) : '120'}">`, [['Cancel', null], ['Set', m => { const v = parseFloat($('#bpmIn', m).value); if (!(v >= 20 && v <= 400)) return false; setBpm(v); }, 'on']], m => { const i = $('#bpmIn', m); i.focus(); i.select(); i.addEventListener('keydown', e => { if (e.key === 'Enter') $('.btns button.on', m).click(); }); });
 }

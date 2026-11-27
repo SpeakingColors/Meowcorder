@@ -1,7 +1,7 @@
 // Renders the before and after clips for the website with the same engine the mockup uses.
 // Run: node tools/render_demos.js   (needs ffmpeg). Writes docs/audio/*.mp3 and docs/audio/clips.json.
 const fs = require('fs'), path = require('path'), cp = require('child_process');
-const MC = require('../docs/mockups/engine.js'), D = require('../docs/mockups/demos.js'), OPS = require('../docs/mockups/ops.json');
+const MC = require('../docs/mockups/engine.js'), D = require('../docs/mockups/demos.js'), T = require('../docs/mockups/demotracks.js'), OPS = require('../docs/mockups/ops.json');
 const SR = 44100, out = path.join(__dirname, '..', 'docs', 'audio'), tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'mcdemo-'));
 fs.mkdirSync(out, { recursive: true });
 const opIdx = id => MC.ID.indexOf(id), opDef = id => OPS[opIdx(id)].params.map(p => p.def);
@@ -67,6 +67,21 @@ function pair(key, title, before, after, bDesc, aDesc) {
   a = edit(a, 'normalize', 0, a.frames, [-1, 0]);
   ok('cleanup is shorter', a.frames < before.frames * .5, (a.frames / SR).toFixed(1) + ' s from ' + (before.frames / SR).toFixed(1) + ' s');
   pair('cleanup', 'Cut and fade', before, a, 'A take with a click at the start, a pause, a short tone phrase and a long silence after it.', 'The click silenced, the silence trimmed away, a fade out and the level normalized.');
+}
+// 5 demo tracks: six short arranged tracks from the Studio 87 melody grids (the same ones as File, Demo sounds, Track: ...)
+{
+  for (const t of T.TRACKS) {
+    const a = T.makeTrack(t.id, SR), file = 'meowcorder-track-' + t.id, kb = save(file, a, .89 / Math.max(1e-6, peak(a)));
+    ok('track ' + t.id + ' is 10 to 16 s and not silent', a.frames / SR > 10 && a.frames / SR < 16 && peak(a) > .1, (a.frames / SR).toFixed(1) + ' s');
+    clips.push({ file: file + '.mp3', pair: 'track', title: t.title, name: t.title, seconds: +(a.frames / a.sr).toFixed(1), description: 'Eight bars made by code from generic melody grids: drums and bass, then the lead, a build and the drop. Open it in Meowcorder (File, Demo sounds) and cut, warp or pitch it.' });
+    console.log('wrote', file + '.mp3', kb + ' KB');
+  }
+}
+// 6 warp on music: the trance track slowed from 138 to 120 bpm, pitch kept
+{
+  const before = T.makeTrack('trance', SR), hits = MC.detectTransients(before, .6), after = MC.warpAudio(before, { ratio: 120 / 138, mode: 2, hits });
+  ok('trance warp slows by 15 percent', Math.abs(after.frames / before.frames - 138 / 120) < .02, (after.frames / before.frames).toFixed(3));
+  pair('warp-music', 'Warp on music', before, after, 'The uplifting trance demo at its own tempo, 138 bpm.', 'The same track slowed to 120 bpm with the pitch kept (Beats mode).');
 }
 
 fs.writeFileSync(path.join(out, 'clips.json'), JSON.stringify(clips, null, 2) + '\n');

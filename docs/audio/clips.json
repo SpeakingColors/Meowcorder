@@ -62,5 +62,69 @@
     "name": "Cut and fade, after",
     "seconds": 3.2,
     "description": "The click silenced, the silence trimmed away, a fade out and the level normalized."
+  },
+  {
+    "file": "meowcorder-track-hardstyle.mp3",
+    "pair": "track",
+    "title": "Euphoric hardstyle, 150 bpm, F# minor",
+    "name": "Euphoric hardstyle, 150 bpm, F# minor",
+    "seconds": 13.7,
+    "description": "Eight bars made by code from generic melody grids: drums and bass, then the lead, a build and the drop. Open it in Meowcorder (File, Demo sounds) and cut, warp or pitch it."
+  },
+  {
+    "file": "meowcorder-track-trance.mp3",
+    "pair": "track",
+    "title": "Uplifting trance, 138 bpm, F# minor",
+    "name": "Uplifting trance, 138 bpm, F# minor",
+    "seconds": 14.8,
+    "description": "Eight bars made by code from generic melody grids: drums and bass, then the lead, a build and the drop. Open it in Meowcorder (File, Demo sounds) and cut, warp or pitch it."
+  },
+  {
+    "file": "meowcorder-track-happy-hardcore.mp3",
+    "pair": "track",
+    "title": "Happy hardcore, 170 bpm, F# minor",
+    "name": "Happy hardcore, 170 bpm, F# minor",
+    "seconds": 12.2,
+    "description": "Eight bars made by code from generic melody grids: drums and bass, then the lead, a build and the drop. Open it in Meowcorder (File, Demo sounds) and cut, warp or pitch it."
+  },
+  {
+    "file": "meowcorder-track-dnb.mp3",
+    "pair": "track",
+    "title": "Drum and bass, 174 bpm, F minor",
+    "name": "Drum and bass, 174 bpm, F minor",
+    "seconds": 11.9,
+    "description": "Eight bars made by code from generic melody grids: drums and bass, then the lead, a build and the drop. Open it in Meowcorder (File, Demo sounds) and cut, warp or pitch it."
+  },
+  {
+    "file": "meowcorder-track-prog-house.mp3",
+    "pair": "track",
+    "title": "Progressive house, 128 bpm, D major",
+    "name": "Progressive house, 128 bpm, D major",
+    "seconds": 15.9,
+    "description": "Eight bars made by code from generic melody grids: drums and bass, then the lead, a build and the drop. Open it in Meowcorder (File, Demo sounds) and cut, warp or pitch it."
+  },
+  {
+    "file": "meowcorder-track-acid.mp3",
+    "pair": "track",
+    "title": "Hard acid, 148 bpm, F# phrygian",
+    "name": "Hard acid, 148 bpm, F# phrygian",
+    "seconds": 13.9,
+    "description": "Eight bars made by code from generic melody grids: drums and bass, then the lead, a build and the drop. Open it in Meowcorder (File, Demo sounds) and cut, warp or pitch it."
+  },
+  {
+    "file": "meowcorder-warp-music-before.mp3",
+    "pair": "warp-music",
+    "title": "Warp on music",
+    "name": "Warp on music, before",
+    "seconds": 14.8,
+    "description": "The uplifting trance demo at its own tempo, 138 bpm."
+  },
+  {
+    "file": "meowcorder-warp-music-after.mp3",
+    "pair": "warp-music",
+    "title": "Warp on music",
+    "name": "Warp on music, after",
+    "seconds": 17,
+    "description": "The same track slowed to 120 bpm with the pitch kept (Beats mode)."
   }
 ]
