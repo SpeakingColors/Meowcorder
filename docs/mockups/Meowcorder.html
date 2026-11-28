@@ -1354,9 +1354,9 @@ async function powerOn() {
     ctx = new AC(); bus = ctx.createGain(); analyser = ctx.createAnalyser(); analyser.fftSize = 1024; bus.connect(analyser); bus.connect(ctx.destination);
     inBus = ctx.createGain(); inAn = ctx.createAnalyser(); inAn.fftSize = 1024; inBus.connect(inAn); monNode = ctx.createGain(); monNode.connect(bus); monNode.gain.value = state.monitor ? .6 : 0; procNode = ctx.createScriptProcessor(4096, 2, 2); const zero = ctx.createGain(); zero.gain.value = 0; inBus.connect(procNode); procNode.connect(zero); zero.connect(ctx.destination);
     procNode.onaudioprocess = ev => { const ib = ev.inputBuffer, l = ib.getChannelData(0), r = ib.numberOfChannels > 1 ? ib.getChannelData(1) : l; rec.process(l, r, l.length); };
-    if (ctx.sampleRate !== SR) { demo = makeDemo(ctx.sampleRate); ed.audio = demo.clone(); rec.prepare(ctx.sampleRate, 30); }
+    if (ctx.sampleRate !== SR) { const untouched = !ed.undoStack.length && ed.audio.frames === demo.frames && !state.loaded; demo = makeDemo(ctx.sampleRate); if (untouched) ed.audio = demo.clone(); rec.prepare(ctx.sampleRate, 30); } // never replace a sound the user loaded or edited
   }
-  if (ctx.state !== 'running') await ctx.resume(); $('#overlay').hidden = true; $('#power').classList.add('on'); startInput();
+  if (ctx.state !== 'running') { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 1500))]); if (ctx.state !== 'running') { toast('The browser did not start the sound. Click Start audio again, and check that this tab or the device is not muted.'); return; } } $('#overlay').hidden = true; $('#power').classList.add('on'); startInput();
 }
 // a sung-like melody, so the pitch view has something clean to show
 
@@ -1415,7 +1415,7 @@ const PLAYSTART = [['cursor', 'From the cursor, or the start of the selection'],
 const play = { button: ['cursor', 'stop'], space: ['resume', 'pause'], shift: ['start', 'restart'] };
 function playRange() { const a = ed.hasSelection() ? ed.selA : Math.min(ed.cursor, Math.max(0, ed.audio.frames - 1)), b = ed.hasSelection() ? ed.selB : ed.audio.frames; return [a, b]; }
 function playAudio(au, from, loop, ratio) {
-  stopPlay(); if (!ctx || ctx.state !== 'running') { powerOn().then(() => playAudio(au, from, loop, ratio)); return; } if (!au.frames) return;
+  stopPlay(); if (!ctx || ctx.state !== 'running') { powerOn().then(() => { if (ctx && ctx.state === 'running') playAudio(au, from, loop, ratio); }); return; } if (!au.frames) return;
   const b = ctx.createBuffer(2, au.frames, au.sr); b.copyToChannel(au.l, 0); b.copyToChannel(au.r, 1); playSrc = ctx.createBufferSource(); playSrc.buffer = b; playSrc.loop = loop; playSrc.connect(bus);
   const s = playSrc; playSrc.onended = () => { if (playSrc === s) { state.playing = false; state.stopPos = 0; syncPlay(); } }; playSrc.start(); state.playing = true; state.playA = from; state.playN = au.frames; state.playT0 = ctx.currentTime; state.playSr = au.sr; state.playRatio = ratio || 1; syncPlay();
 }
