@@ -308,26 +308,28 @@ function drawWave(opaque) {
   if (showHits) { g.fillStyle = '#FF9000'; for (const f of state.hits || []) { if (f < state.viewA || f > state.viewB) continue; g.fillRect(Math.round(frameToX(f, w)), 0, 1, 12); } }
   drawMarks(g, w, h);
 }
-let specKey = '', specCv = null;
+let specKey = '', specCv = null, specDat = null; // specDat: the transforms behind the picture, kept so an eraser stroke only redoes the columns it touched
 function drawSpec(opaque) {
   const c = LCV.spec, { g, w, h } = prep(c), a = ed.audio; g.clearRect(0, 0, w, h); if (opaque) { g.fillStyle = '#0a0a0c'; g.fillRect(0, 0, w, h); } if (!a.frames) return;
   const key = state.ver + '|' + Math.round(state.viewA) + '|' + Math.round(state.viewB) + '|' + Math.round(w) + '|' + Math.round(h);
   if (key !== specKey || !specCv) {
-    specKey = key; const W = Math.max(1, Math.floor(w)), H = Math.max(1, Math.floor(h)), from = Math.floor(state.viewA), to = Math.ceil(state.viewB), span0 = to - from, SB = 513, scol = new Float32Array(SB), sp = { bins: SB, frames: W, db: new Float32Array(W * SB) };
+    specKey = key; const W = Math.max(1, Math.floor(w)), H = Math.max(1, Math.floor(h)), from = Math.floor(state.viewA), to = Math.ceil(state.viewB), span0 = to - from, SB = 513, scol = new Float32Array(SB), vkey = Math.round(state.viewA) + '|' + Math.round(state.viewB) + '|' + W + '|' + H + '|' + a.frames, dz = state.specDirty,
+      part = !!(specDat && specDat.vkey === vkey && dz && specDat.ver === dz.from && state.ver === dz.ver), near = (ct, half) => !part || (ct > dz.a - half && ct < dz.b + half), sp = { bins: SB, frames: W, db: part ? specDat.spdb : new Float32Array(W * SB) };
     // every picture column is one transform centred on the time of that column, so the picture lines up with the mouse at any zoom
-    for (let x = 0; x < W; ++x) { MC.specAt(a, from + (x + .5) / W * span0, 1024, scol); sp.db.set(scol, x * SB); }
+    for (let x = 0; x < W; ++x) { const ct = from + (x + .5) / W * span0; if (!near(ct, 512)) continue; MC.specAt(a, ct, 1024, scol); sp.db.set(scol, x * SB); }
     // the long windows for the low end shrink when zoomed in (to about 96 and 192 picture columns of time), so a short edit down there still shows
     const fppS = span0 / W, p2 = v => { let n = 1024; while (n * 2 <= v) n *= 2; return n; };
     const img = new ImageData(W, H), fMax = a.sr / 2, row = new Int32Array(H); for (let y = 0; y < H; ++y) { const f = 20 * Math.pow(fMax / 20, 1 - y / (H - 1 || 1)); row[y] = clamp(Math.round(f / fMax * (sp.bins - 1)), 0, sp.bins - 1); }
     // fine low end: below about 400 Hz a longer window (4096) is used, so a low tone is drawn where it is and not smeared over 100 Hz; blended up to 900 Hz
-    const LN = Math.min(4096, p2(fppS * 96)), LB = LN / 2 + 1, X0 = 400, X1 = 900, step = Math.max(1, Math.ceil(W / 240)), nc = Math.ceil(W / step), lowDb = new Float32Array(nc * LB), tmp = new Float32Array(LB), span = to - from;
+    const LN = Math.min(4096, p2(fppS * 96)), LB = LN / 2 + 1, X0 = 400, X1 = 900, step = Math.max(1, Math.ceil(W / 240)), nc = Math.ceil(W / step), lowDb = part ? specDat.lowDb : new Float32Array(nc * LB), tmp = new Float32Array(LB), span = to - from;
     const rb = new Int32Array(H), rt = new Float32Array(H), rk = new Float32Array(H); let lowRows = 0;
     for (let y = 0; y < H; ++y) { const f = 20 * Math.pow(fMax / 20, 1 - y / (H - 1 || 1)); if (f < X1) { lowRows++; const bf = f / (a.sr / LN); rb[y] = Math.min(LB - 2, Math.floor(bf)); rt[y] = bf - rb[y]; rk[y] = clamp((f - X0) / (X1 - X0), 0, 1); } else rb[y] = -1; }
-    if (lowRows) for (let c = 0; c < nc; ++c) { MC.specAt(a, from + (c * step + step / 2) / W * span, LN, tmp); lowDb.set(tmp, c * LB); }
+    if (lowRows) for (let c = 0; c < nc; ++c) { const ct = from + (c * step + step / 2) / W * span; if (!near(ct, LN / 2)) continue; MC.specAt(a, ct, LN, tmp); lowDb.set(tmp, c * LB); }
     // very fine bass: below 100 Hz a 16384 window (2.7 Hz per step) is used, blended into the 4096 one by 200 Hz, so a small edit down there is drawn where it is
-    const VN = Math.min(16384, Math.max(LN, p2(fppS * 192))), VB = VN / 2 + 1, V0 = 100, V1 = 200, vstep = Math.max(1, Math.ceil(W / 110)), vnc = Math.ceil(W / vstep), vDb = new Float32Array(vnc * VB), vtmp = new Float32Array(VB), vb = new Int32Array(H), vt = new Float32Array(H), vk = new Float32Array(H); let vRows = 0;
+    const VN = Math.min(16384, Math.max(LN, p2(fppS * 192))), VB = VN / 2 + 1, V0 = 100, V1 = 200, vstep = Math.max(1, Math.ceil(W / 110)), vnc = Math.ceil(W / vstep), vDb = part ? specDat.vDb : new Float32Array(vnc * VB), vtmp = new Float32Array(VB), vb = new Int32Array(H), vt = new Float32Array(H), vk = new Float32Array(H); let vRows = 0;
     for (let y = 0; y < H; ++y) { const f = 20 * Math.pow(fMax / 20, 1 - y / (H - 1 || 1)); if (f < V1) { vRows++; const bf = f / (a.sr / VN); vb[y] = Math.min(VB - 2, Math.floor(bf)); vt[y] = bf - vb[y]; vk[y] = clamp((f - V0) / (V1 - V0), 0, 1); } else vb[y] = -1; }
-    if (vRows) for (let c = 0; c < vnc; ++c) { MC.specAt(a, from + (c * vstep + vstep / 2) / W * span, VN, vtmp); vDb.set(vtmp, c * VB); }
+    if (vRows) for (let c = 0; c < vnc; ++c) { const ct = from + (c * vstep + vstep / 2) / W * span; if (!near(ct, VN / 2)) continue; MC.specAt(a, ct, VN, vtmp); vDb.set(vtmp, c * VB); }
+    specDat = { vkey, ver: state.ver, spdb: sp.db, lowDb, vDb }; state.specDirty = null;
     for (let x = 0; x < W; ++x) { const fr = x, lc = clamp(Math.floor(x / step), 0, nc - 1) * LB; for (let y = 0; y < H; ++y) { let db = sp.db[fr * sp.bins + row[y]];
       if (rb[y] >= 0) { const lo = lowDb[lc + rb[y]] * (1 - rt[y]) + lowDb[lc + rb[y] + 1] * rt[y]; db = lo * (1 - rk[y]) + db * rk[y]; }
       if (vb[y] >= 0) { const vc = clamp(Math.floor(x / vstep), 0, vnc - 1) * VB, vlo = vDb[vc + vb[y]] * (1 - vt[y]) + vDb[vc + vb[y] + 1] * vt[y]; db = vlo * (1 - vk[y]) + db * vk[y]; }
@@ -575,7 +577,8 @@ function eraserRowOct() { return Math.max(2, state.brush / 4) * Math.log2(fMaxOf
 function eraserStamp(d, p) { // stamps from the last one to p, so a fast stroke has no gaps
   const l = d.last || p, dist = Math.hypot(p.x - l.x, p.y - l.y), n = Math.max(1, Math.ceil(dist / (state.brush / 2)));
   for (let i = 1; i <= n; ++i) d.pending.push(brushRect({ x: l.x + (p.x - l.x) * i / n, y: l.y + (p.y - l.y) * i / n })); d.rects = [brushRect(p)]; d.last = p; }
-function flushEraser(d, force) { const now = performance.now(); if (!d.pending.length || (!force && now - d.lastFlush < 70)) return; if (!d.stroke) d.stroke = new MC.EraseStroke(ed.undoStack[ed.undoStack.length - 1].a, eraserRowOct()); if (d.stroke.addAll(ed.audio, d.pending)) d.did = true; d.pending = []; d.lastFlush = performance.now(); state.ver++; state.aver++; }
+function flushEraser(d, force) { const now = performance.now(); if (!d.pending.length || (!force && now - d.lastFlush < 70)) return; if (!d.stroke) d.stroke = new MC.EraseStroke(ed.undoStack[ed.undoStack.length - 1].a, eraserRowOct()); { let ta = 1e18, tb = -1e18; for (const r of d.pending) { ta = Math.min(ta, r.t0); tb = Math.max(tb, r.t1); } const mg = 1.5 * d.stroke.Ns[0], z = state.specDirty && state.specDirty.ver === state.ver ? state.specDirty : { a: 1e18, b: -1e18, from: state.ver }; z.a = Math.min(z.a, ta - mg); z.b = Math.max(z.b, tb + mg); z.ver = state.ver + 1; state.specDirty = z; }
+  if (d.stroke.addAll(ed.audio, d.pending)) d.did = true; d.pending = []; d.lastFlush = performance.now(); state.ver++; state.aver++; }
 specC.addEventListener('pointerdown', e => {
   if (!ed.audio.frames) return; specC.setPointerCapture(e.pointerId); hideTip(); const p = spPt(e);
   state.drag = { spec: true, tool: state.tool, p0: p, p, rects: [], pending: [], f0: frAtX(p.x), moved: false, last: null, lastFlush: 0, did: false };

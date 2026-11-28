@@ -119,71 +119,66 @@ inline void spectralEdit (Audio& a, const std::vector<SpecRegion>& regions, bool
     });
 }
 
-// Spectral eraser stroke (see engine.js EraseStroke). Every stamp of the brush is cut out of the ORIGINAL sound (the snapshot taken when the
-// stroke began), never out of the already erased sound, so many small stamps add up to one clean cut:
-// out = orig - sum over rows of w_row(t) * band_row(orig). Rows are a fixed log frequency grid; neighbouring row filters share their edges.
-// Per row the erased time is the union of its stamps, so overlapping stamps never cut twice and leave no dip where they meet.
+// Spectral eraser stroke (see engine.js EraseStroke). The stroke keeps a map of what has been painted: a fixed grid of log frequency rows,
+// each with the time spans the brush covered (spans that touch are joined). After new stamps the touched stretch of sound becomes
+// out = orig - painted part of orig (orig = the sound when the stroke began), with one fixed set of transforms (long windows for the low end,
+// short for the top, cross-faded) on a fixed frame grid. The result depends only on what is painted, not on the order or speed of the mouse:
+// painting more can only remove more, never bring sound back. A span shorter than half a window is widened to that.
 struct EraseStroke
 {
-    struct Iv { long long a = 0, b = 0; double fa = 16, fb = 16; };
-    Audio o; double q = 1.0 / 24.0; std::map<int, std::vector<Iv>> rows;
-    EraseStroke (const Audio& orig, double rowOct) : o (orig), q (std::max (1.0 / 96.0, rowOct > 0 ? rowOct : 1.0 / 24.0)) {}
-    static double taper (const Iv& v, long long t) { const double u = std::min ({ 1.0, ((double) (t - v.a) + 0.5) / v.fa, ((double) (v.b - t) - 0.5) / v.fb }); return u <= 0 ? 0.0 : 0.5 - 0.5 * std::cos (kPiD * u); }
+    using Span = std::pair<double, double>; using Rows = std::map<int, std::vector<Span>>;
+    Audio o; double q = 1.0 / 24.0; Rows rows; int Ns[3] = { 8192, 2048, 512 };
+    EraseStroke (const Audio& orig, double rowOct) : o (orig), q (std::max (1.0 / 96.0, rowOct > 0 ? rowOct : 1.0 / 24.0)) { const int k = o.sr >= 160000 ? 4 : (o.sr >= 80000 ? 2 : 1); for (int& n : Ns) n *= k; }
+    static double cl (double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
     double fj (int j) const { return 20.0 * std::pow (2.0, j * q); }
-    bool add (Audio& a, const SpecRegion& r, double feT = 0)
+    static double share (int ci, double f)
     {
-        const double sr = o.sr; const long long n = (long long) std::min (o.frames(), a.frames());
-        auto cl = [] (double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); };
-        const double f0 = std::max (20.0, r.f0), f1 = std::min (sr / 2, std::max (r.f1, f0));
-        const int j0 = std::max (0, (int) rnd (std::log2 (f0 / 20.0) / q)); int j1 = (int) rnd (std::log2 (f1 / 20.0) / q) - 1; if (j1 < j0) j1 = j0;
-        const double T = r.t1 - r.t0, c = (r.t0 + r.t1) / 2, Fb = std::min (sr / 2, fj (j1 + 1)) - fj (j0), feMin = std::min (0.1 * sr, 0.75 * sr / std::max (1.0, Fb));
-        double fe = cl (std::floor ((feT > 0 ? feT : T) / 4), 16.0, std::floor (sr * 0.02)), dA = r.t0, dB = r.t1; if (feMin > fe) { fe = feMin; const double h = std::max (T / 2, fe); dA = c - h; dB = c + h; }
-        const long long A = std::max<long long> (0, (long long) std::floor (dA)), B = std::min<long long> (n, (long long) std::ceil (dB)); if (B <= A) return false;
-        struct Group { int j0, j1; std::vector<Iv> h; Iv M; };
-        std::vector<Group> groups; long long lo = A, hi = B;
-        auto same = [] (const std::vector<Iv>& x, const std::vector<Iv>& y) { if (x.size() != y.size()) return false; for (size_t i = 0; i < x.size(); ++i) if (x[i].a != y[i].a || x[i].b != y[i].b || x[i].fa != y[i].fa || x[i].fb != y[i].fb) return false; return true; };
+        auto ss = [] (double u) { u = cl (u, 0, 1); return u * u * (3 - 2 * u); }; const double lf = std::log2 (std::max (1.0, f));
+        const double L = 1 - ss ((lf - std::log2 (110.0)) / (std::log2 (190.0) - std::log2 (110.0))), H = ss ((lf - std::log2 (1200.0)) / (std::log2 (2000.0) - std::log2 (1200.0)));
+        return ci == 0 ? L : (ci == 2 ? H : 1 - L - H);
+    }
+    void paint (const SpecRegion& r)
+    {
+        const double f0 = std::max (20.0, r.f0), f1 = std::max (r.f1, f0); const int j0 = std::max (0, (int) rnd (std::log2 (f0 / 20.0) / q)); int j1 = (int) rnd (std::log2 (f1 / 20.0) / q) - 1; if (j1 < j0) j1 = j0;
         for (int j = j0; j <= j1; ++j)
         {
-            std::vector<Iv> h; auto it = rows.find (j); if (it != rows.end()) for (const auto& v : it->second) if (v.b >= A && v.a <= B) h.push_back (v);
-            if (! groups.empty() && same (groups.back().h, h)) { groups.back().j1 = j; continue; }
-            Iv M; M.a = A; M.b = B; M.fa = fe; M.fb = fe;
-            for (const auto& v : h) { if (v.a < M.a) { M.a = v.a; M.fa = v.fa; } if (v.b > M.b) { M.b = v.b; M.fb = v.fb; } const long long m = (long long) std::ceil (std::max (v.fa, v.fb)); lo = std::min (lo, A - m); hi = std::max (hi, B + m); }
-            groups.push_back ({ j, j, h, M });
+            double a = r.t0, b = r.t1; std::vector<Span> keep; for (const auto& v : rows[j]) { if (v.second >= a && v.first <= b) { a = std::min (a, v.first); b = std::max (b, v.second); } else keep.push_back (v); }
+            keep.push_back ({ a, b }); rows[j] = keep;
         }
-        lo = std::max<long long> (0, lo); hi = std::min (n, hi);
-        const double rowHz = fj (j0) * (std::pow (2.0, q) - 1); const long long P = (long long) cl (std::ceil (2 * sr / rowHz), 2048.0, 28000.0);
-        const long long s = std::max<long long> (0, lo - P), e = std::min (n, hi + P), L = e - s; int N = 1; while (N < L) N <<= 1; const double df = sr / N;
-        auto edge = [&] (int j, int k) { const double f = fj (j), tr = std::max (3 * df, 0.15 * f * (std::pow (2.0, q) - 1)) / df, u = cl ((k - f / df) / tr + 0.5, 0.0, 1.0); return u * u * (3 - 2 * u); };
-        std::vector<double> R ((size_t) N), I ((size_t) N), re ((size_t) N), im ((size_t) N);
-        const double t0 = (double) std::min (P / 2, lo - s), t1 = (double) std::min (P / 2, e - hi);
-        for (int ch = 0; ch < 2; ++ch)
+    }
+    // what the map `now` paints of orig and the map `old` did not, over [W0, W1), as seen by transform ci; false when that is nothing
+    bool extract (int ci, const Rows& now, const Rows& old, long long W0, long long W1, Audio& out) const
+    {
+        const int N = Ns[ci]; const double sr = o.sr, df = sr / N, fe = N / 4.0;
+        struct Act { int kA, kB; std::vector<Span> list; };
+        auto active = [&] (const Rows& map) { std::vector<Act> act; for (const auto& kv : map) { const double fa = fj (kv.first), fb = fj (kv.first + 1); if (share (ci, fa) <= 0 && share (ci, fb) <= 0) continue; std::vector<Span> near; for (const auto& v : kv.second) if (v.second + 2.0 * N > (double) W0 && v.first - 2.0 * N < (double) W1) near.push_back (v); if (! near.empty()) act.push_back ({ std::max (1, (int) std::ceil (fa / df - 0.5)), std::min (N / 2, (int) std::floor (fb / df + 0.5)), near }); } return act; };
+        const auto actN = active (now), actO = active (old); if (actN.empty()) return false;
+        auto fill = [&] (const std::vector<Act>& act, std::vector<double>& m, double cg) { std::fill (m.begin(), m.end(), 0.0); for (const auto& a : act) { double tw = 0; for (const auto& v : a.list) { const double mid = (v.first + v.second) / 2, A = std::min (v.first, mid - N / 4.0), B = std::max (v.second, mid + N / 4.0), w = cl ((cg - A) / fe + 0.5, 0, 1) * cl ((B - cg) / fe + 0.5, 0, 1); if (w > tw) tw = w; } if (tw > 0) for (int k = a.kA; k <= a.kB; ++k) if (tw > m[(size_t) k]) m[(size_t) k] = tw; } };
+        const long long n = (long long) o.frames(), S0 = std::max<long long> (0, floorDiv (W0 - N, N) * N), E0 = std::min (n, W1 + N);
+        Audio sc; sc.sr = o.sr; for (int c = 0; c < 2; ++c) sc.ch[c].assign (o.ch[c].begin() + (std::ptrdiff_t) S0, o.ch[c].begin() + (std::ptrdiff_t) E0);
+        std::vector<double> m ((size_t) N / 2 + 1), mo ((size_t) N / 2 + 1); bool any = false;
+        stftN (sc, W0 - S0, W1 - S0, N, [&] (double* re, double* im, double c, int ch, long long)
         {
-            const auto& src = o.ch[ch]; auto& x = a.ch[ch]; std::fill (R.begin(), R.end(), 0.0); std::fill (I.begin(), I.end(), 0.0);
-            for (long long i = 0; i < L; ++i) { double v = (double) src[(size_t) (s + i)]; if ((double) i < t0) v *= 0.5 - 0.5 * std::cos (kPiD * ((double) i + 0.5) / t0); else if ((double) (L - 1 - i) < t1) v *= 0.5 - 0.5 * std::cos (kPiD * ((double) (L - i) - 0.5) / t1); R[(size_t) i] = v; }
-            fftRI (R.data(), I.data(), N);
-            for (const auto& g : groups)
-            {
-                std::fill (re.begin(), re.end(), 0.0); std::fill (im.begin(), im.end(), 0.0); const bool hiOpen = fj (g.j1 + 1) >= sr / 2;
-                const int kA = std::max (0, (int) std::floor (fj (g.j0) / df * 0.8) - 4), kB = hiOpen ? N / 2 : std::min (N / 2, (int) std::ceil (fj (g.j1 + 1) / df * 1.25) + 4);
-                for (int k = kA; k <= kB; ++k) { const double m = std::max (0.0, edge (g.j0, k) - (hiOpen ? 0.0 : edge (g.j1 + 1, k))); if (m <= 0) continue; re[(size_t) k] = R[(size_t) k] * m; im[(size_t) k] = I[(size_t) k] * m; if (k > 0 && k < N / 2) { re[(size_t) (N - k)] = R[(size_t) (N - k)] * m; im[(size_t) (N - k)] = I[(size_t) (N - k)] * m; } }
-                ifftRI (re.data(), im.data(), N);
-                for (long long p = lo; p < hi; ++p) { double w0 = 0; for (const auto& v : g.h) w0 = std::max (w0, taper (v, p)); const double d = taper (g.M, p) - w0; if (d != 0) x[(size_t) p] = (float) ((double) x[(size_t) p] - d * re[(size_t) (p - s)]); }
-            }
-        }
-        for (const auto& g : groups) for (int j = g.j0; j <= g.j1; ++j) { auto& v = rows[j]; v.erase (std::remove_if (v.begin(), v.end(), [&] (const Iv& i) { return i.b >= A && i.a <= B; }), v.end()); v.push_back (g.M); }
+            if (ch == 0) { const double cg = c + (double) S0; fill (actN, m, cg); fill (actO, mo, cg); any = false; for (int k = 1; k <= N / 2; ++k) { const double d = m[(size_t) k] - mo[(size_t) k]; m[(size_t) k] = d != 0 ? d * share (ci, k * df) : 0.0; if (m[(size_t) k] != 0) any = true; } }
+            if (! any) { std::fill (re, re + N, 0.0); std::fill (im, im + N, 0.0); return; }
+            re[0] = 0; im[0] = 0; for (int k = 1; k <= N / 2; ++k) { const double v = m[(size_t) k]; re[k] *= v; im[k] *= v; if (k < N / 2) { re[N - k] *= v; im[N - k] *= v; } }
+        });
+        out.sr = o.sr; for (int c = 0; c < 2; ++c) out.ch[c].assign (sc.ch[c].begin() + (std::ptrdiff_t) (W0 - S0), sc.ch[c].begin() + (std::ptrdiff_t) (W1 - S0));
         return true;
     }
-    // Several stamps at once: stamps on the same rows that touch in time are joined into one longer box first (same result, far less work).
+    bool add (Audio& a, const SpecRegion& r) { return addAll (a, { r }); }
     bool addAll (Audio& a, const std::vector<SpecRegion>& rects)
     {
-        struct M { long long k0, k1; SpecRegion r; double fe; }; std::vector<M> out; bool did = false;
-        for (const auto& r : rects)
+        const long long n = (long long) std::min (o.frames(), a.frames()); const Rows old = rows; double t0 = 1e18, t1 = -1e18;
+        for (const auto& r : rects) { if (! (r.t1 > r.t0)) continue; paint (r); t0 = std::min (t0, r.t0); t1 = std::max (t1, r.t1); }
+        if (t1 <= t0 || n == 0) return false;
+        for (int ci = 0; ci < 3; ++ci)
         {
-            const long long k0 = rnd (std::log2 (std::max (20.0, r.f0) / 20.0) / q), k1 = rnd (std::log2 (std::max (20.0, r.f1) / 20.0) / q); bool hit = false;
-            for (auto& m : out) if (m.k0 == k0 && m.k1 == k1 && r.t0 <= m.r.t1 && r.t1 >= m.r.t0) { m.r.t0 = std::min (m.r.t0, r.t0); m.r.t1 = std::max (m.r.t1, r.t1); hit = true; break; }
-            if (! hit) out.push_back ({ k0, k1, r, r.t1 - r.t0 });
+            const int N = Ns[ci]; const long long W0 = std::max<long long> (0, (long long) std::floor (t0 - 1.5 * N)), W1 = std::min (n, (long long) std::ceil (t1 + 1.5 * N)); if (W1 <= W0) continue;
+            Audio d; if (! extract (ci, rows, old, W0, W1, d)) continue;
+            for (long long i = 0; i < W1 - W0; ++i) { a.ch[0][(size_t) (W0 + i)] -= d.ch[0][(size_t) i]; a.ch[1][(size_t) (W0 + i)] -= d.ch[1][(size_t) i]; }
         }
-        for (const auto& m : out) did = add (a, m.r, m.fe) || did; return did;
+        return true;
     }
 };
 

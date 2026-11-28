@@ -152,6 +152,10 @@ static void testEraseStroke()
         CHECK (std::fabs (band (b, fc * 1.5, fc * 2.2) - band (a, fc * 1.5, fc * 2.2)) < 1.0);
         CHECK (std::fabs (band (b, fc / 2.2, fc / 1.5) - band (a, fc / 2.2, fc / 1.5)) < 1.0);
         double far = 0; for (size_t i = 0; i < a.frames(); ++i) if (i < 20000 || i > 68000) far = std::max (far, (double) std::fabs (b.ch[0][i] - a.ch[0][i])); CHECK (far == 0.0);
+        // the result depends only on what is painted: the same stamps in reverse order, one at a time, give the same sound
+        { Audio c = a; EraseStroke e2 (a, 1.0 / 24.0); for (size_t i = st.size(); i-- > 0;) e2.add (c, st[i]); double d = 0; for (size_t i = 0; i < a.frames(); ++i) d = std::max (d, (double) std::fabs (c.ch[0][i] - b.ch[0][i])); CHECK (d < 2e-4); }
+        // painting over the same place again changes nothing (an eraser never brings sound back)
+        { Audio c = b; for (size_t i = 0; i < st.size(); i += 5) es.add (c, st[i]); double d = 0; for (size_t i = 0; i < a.frames(); ++i) d = std::max (d, (double) std::fabs (c.ch[0][i] - b.ch[0][i])); CHECK (d < 1e-6); }
         // the old way (each stamp cut out of the already erased sound) for comparison: the stroke must be clearly deeper at the low end
         if (fc < 100) { Audio o = a; for (const auto& q : st) spectralEdit (o, { q }, true, 0.f); CHECK (band (b, fc / 1.1, fc * 1.1) < band (o, fc / 1.1, fc * 1.1) - 10.0); }
     }
