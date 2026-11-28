@@ -1,25 +1,18 @@
-   68 |     bool warpActive() { return (warp.sync && sampleBpm() > 0) || warp.semis != 0 || warp.cents != 0; }
-      |                                                                                     ~~~~~~~~~~~^~~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h: In member function ‘bool mc::Editor::transform(const std::string&, const std::function<void(mc::Audio&)>&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:555:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  555 |         if (audio.frames() == 0) return false; pushUndo (label.c_str()); const double sr = audio.sr; fn (audio); audio.sr = sr > 0 && audio.sr <= 0 ? sr : audio.sr;
-      |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:555:48: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  555 |         if (audio.frames() == 0) return false; pushUndo (label.c_str()); const double sr = audio.sr; fn (audio); audio.sr = sr > 0 && audio.sr <= 0 ? sr : audio.sr;
+  612 |         if (audio.frames() == 0) return false; pushUndo (label.c_str()); const double sr = audio.sr; fn (audio); audio.sr = sr > 0 && audio.sr <= 0 ? sr : audio.sr;
       |                                                ^~~~~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h: In member function ‘bool mc::Editor::spectralEdit(bool, const std::vector<mc::SpecRegion>&, float)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:561:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  561 |         if (audio.frames() == 0 || regions.empty()) return false; pushUndo (cut ? "Spectral cut" : "Spectral amp"); mc::spectralEdit (audio, regions, cut, gainDb); return true;
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:618:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  618 |         if (audio.frames() == 0 || regions.empty()) return false; pushUndo (cut ? "Spectral cut" : "Spectral amp"); mc::spectralEdit (audio, regions, cut, gainDb); return true;
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:561:67: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  561 |         if (audio.frames() == 0 || regions.empty()) return false; pushUndo (cut ? "Spectral cut" : "Spectral amp"); mc::spectralEdit (audio, regions, cut, gainDb); return true;
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:618:67: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  618 |         if (audio.frames() == 0 || regions.empty()) return false; pushUndo (cut ? "Spectral cut" : "Spectral amp"); mc::spectralEdit (audio, regions, cut, gainDb); return true;
       |                                                                   ^~~~~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h: In member function ‘bool mc::Editor::spectralPaste(double, double)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:569:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  569 |         if (!sclip.valid() || audio.frames() == 0) return false; pushUndo ("Spectral paste"); mc::spectralPaste (audio, sclip, atFrame, destHz); return true;
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:627:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  627 |         if (!sclip.valid() || audio.frames() == 0) return false; pushUndo ("Spectral paste"); mc::spectralPaste (audio, sclip, atFrame, destHz); return true;
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:569:66: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  569 |         if (!sclip.valid() || audio.frames() == 0) return false; pushUndo ("Spectral paste"); mc::spectralPaste (audio, sclip, atFrame, destHz); return true;
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/../core/MeowCore.h:627:66: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  627 |         if (!sclip.valid() || audio.frames() == 0) return false; pushUndo ("Spectral paste"); mc::spectralPaste (audio, sclip, atFrame, destHz); return true;
       |                                                                  ^~~~~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.h: In member function ‘bool MeowProcessor::warpActive()’:
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.h:68:77: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
@@ -29,58 +22,58 @@
    68 |     bool warpActive() { return (warp.sync && sampleBpm() > 0) || warp.semis != 0 || warp.cents != 0; }
       |                                                                                     ~~~~~~~~~~~^~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘juce::Drawable* {anonymous}::IconButton::get(juce::Colour)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:67:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-   67 |             if (part.isEmpty()) continue; const String tag = part.upToFirstOccurrenceOf(" ", false, false);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:68:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   68 |             if (part.isEmpty()) continue; const String tag = part.upToFirstOccurrenceOf(" ", false, false);
       |             ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:67:43: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-   67 |             if (part.isEmpty()) continue; const String tag = part.upToFirstOccurrenceOf(" ", false, false);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:68:43: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   68 |             if (part.isEmpty()) continue; const String tag = part.upToFirstOccurrenceOf(" ", false, false);
       |                                           ^~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Display::mouseDown(const juce::MouseEvent&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:130:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  130 |         if (frames() == 0) return; active = layerAt((float) e.y);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:131:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  131 |         if (frames() == 0) return; active = layerAt((float) e.y);
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:130:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  130 |         if (frames() == 0) return; active = layerAt((float) e.y);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:131:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  131 |         if (frames() == 0) return; active = layerAt((float) e.y);
       |                                    ^~~~~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:137:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  137 |         if (onSelection) onSelection(); repaint();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:138:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  138 |         if (onSelection) onSelection(); repaint();
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:137:41: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  137 |         if (onSelection) onSelection(); repaint();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:138:41: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  138 |         if (onSelection) onSelection(); repaint();
       |                                         ^~~~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Display::mouseDrag(const juce::MouseEvent&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:142:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  142 |         if (frames() == 0) return; const size_t f = (size_t) juce::jlimit(0.0, (double) frames(), xToFrame((float) e.x));
-      |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:142:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  142 |         if (frames() == 0) return; const size_t f = (size_t) juce::jlimit(0.0, (double) frames(), xToFrame((float) e.x));
-      |                                    ^~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:143:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  143 |         if (e.getDistanceFromDragStart() > 2) p.doc.setSelection(dragFrom, f); if (onSelection) onSelection(); repaint();
+  143 |         if (frames() == 0) return; const size_t f = (size_t) juce::jlimit(0.0, (double) frames(), xToFrame((float) e.x));
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:143:80: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  143 |         if (e.getDistanceFromDragStart() > 2) p.doc.setSelection(dragFrom, f); if (onSelection) onSelection(); repaint();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:143:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  143 |         if (frames() == 0) return; const size_t f = (size_t) juce::jlimit(0.0, (double) frames(), xToFrame((float) e.x));
+      |                                    ^~~~~
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:144:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  144 |         if (e.getDistanceFromDragStart() > 2) p.doc.setSelection(dragFrom, f); if (onSelection) onSelection(); repaint();
+      |         ^~
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:144:80: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  144 |         if (e.getDistanceFromDragStart() > 2) p.doc.setSelection(dragFrom, f); if (onSelection) onSelection(); repaint();
       |                                                                                ^~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Display::mouseDoubleClick(const juce::MouseEvent&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:155:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  155 |         if (frames() == 0) return; const int l = layerAt((float) e.y);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:156:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  156 |         if (frames() == 0) return; const int l = layerAt((float) e.y);
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:155:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  155 |         if (frames() == 0) return; const int l = layerAt((float) e.y);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:156:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  156 |         if (frames() == 0) return; const int l = layerAt((float) e.y);
       |                                    ^~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Display::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:164:105: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  164 |         if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY)) { const float d = w.deltaX != 0 && !e.mods.isShiftDown() ? w.deltaX : (w.deltaY != 0 ? w.deltaY : w.deltaX); vStart -= d * vLen * 0.5; clampView(); repaint(); }
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:165:105: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  165 |         if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY)) { const float d = w.deltaX != 0 && !e.mods.isShiftDown() ? w.deltaX : (w.deltaY != 0 ? w.deltaY : w.deltaX); vStart -= d * vLen * 0.5; clampView(); repaint(); }
       |                                                                                                ~~~~~~~~~^~~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:164:158: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  164 |         if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY)) { const float d = w.deltaX != 0 && !e.mods.isShiftDown() ? w.deltaX : (w.deltaY != 0 ? w.deltaY : w.deltaX); vStart -= d * vLen * 0.5; clampView(); repaint(); }
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:165:158: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  165 |         if (e.mods.isShiftDown() || std::abs(w.deltaX) > std::abs(w.deltaY)) { const float d = w.deltaX != 0 && !e.mods.isShiftDown() ? w.deltaX : (w.deltaY != 0 ? w.deltaY : w.deltaX); vStart -= d * vLen * 0.5; clampView(); repaint(); }
       |                                                                                                                                                     ~~~~~~~~~^~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void {anonymous}::Display::pitchDrag(const juce::MouseEvent&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:254:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  254 |         if (std::abs(e.position.y - pd.y0) > 3.f) pd.moved = true; if (snapNote == 1) dm = std::round((double) n.m + dm) - (double) n.m; pd.dm = dm; repaint();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:255:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  255 |         if (std::abs(e.position.y - pd.y0) > 3.f) pd.moved = true; if (snapNote == 1) dm = std::round((double) n.m + dm) - (double) n.m; pd.dm = dm; repaint();
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:254:68: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  254 |         if (std::abs(e.position.y - pd.y0) > 3.f) pd.moved = true; if (snapNote == 1) dm = std::round((double) n.m + dm) - (double) n.m; pd.dm = dm; repaint();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:255:68: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  255 |         if (std::abs(e.position.y - pd.y0) > 3.f) pd.moved = true; if (snapNote == 1) dm = std::round((double) n.m + dm) - (double) n.m; pd.dm = dm; repaint();
       |                                                                    ^~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp: In member function ‘virtual void MeowProcessor::prepareToPlay(double, int)’:
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp:40:14: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
@@ -93,6 +86,13 @@
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp:136:39: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
   136 |     if (a.frames() < 2) return false; doc.takeRecording(a, juce::roundToInt(pTake->load())); changed(); return true;
       |                                       ^~~
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In lambda function:
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:311:47: warning: declaration of ‘n’ shadows a previous local [-Wshadow]
+  311 |                 auto p2 = [] (double v) { int n = 1024; while (n * 2 <= v) n *= 2; return n; }; const double fpp = span / (double) std::max(1, w);
+      |                                               ^
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:296:51: note: shadowed declaration is here
+  296 |         const auto& a = p.doc.audio; const size_t n = a.frames(); const int w = area.getWidth(), h = area.getHeight();
+      |                                                   ^
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp: In member function ‘void MeowProcessor::refreshTempo()’:
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp:149:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
   149 |     if (tempoVer == ver.load()) return; tempoVer = ver.load(); tempoV = 0; hitsV.clear();
@@ -100,6 +100,10 @@
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp:149:41: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
   149 |     if (tempoVer == ver.load()) return; tempoVer = ver.load(); tempoV = 0; hitsV.clear();
       |                                         ^~~~~~~~
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void {anonymous}::Display::paintSpectral(juce::Graphics&, juce::Rectangle<int>, float)’:
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:294:70: warning: unused parameter ‘alpha’ [-Wunused-parameter]
+  294 |     void paintSpectral(Graphics& g, juce::Rectangle<int> area, float alpha)
+      |                                                                ~~~~~~^~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp: In member function ‘bool MeowProcessor::bakeWarp(bool)’:
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp:181:61: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
   181 |     if (!warpActive() && !(warp.keepFormants && warp.fshift != 0)) return false;
@@ -113,35 +117,20 @@
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp:187:34: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
   187 |     if (warp.sync) warp.bpm = 0; resetWarp(); warpCache.reset(); changed(); return true;
       |                                  ^~~~~~~~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void {anonymous}::Display::paintSpectral(juce::Graphics&, juce::Rectangle<int>, float)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:293:70: warning: unused parameter ‘alpha’ [-Wunused-parameter]
-  293 |     void paintSpectral(Graphics& g, juce::Rectangle<int> area, float alpha)
-      |                                                                ~~~~~~^~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void {anonymous}::Display::specDown(const juce::MouseEvent&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:363:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  363 |         if (frames() == 0) return; sd = Drag(); sd.on = true; sd.p0 = sd.p = sp(e); sd.f0 = frAtX(sp(e).x);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:378:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  378 |         if (frames() == 0) return; sd = Drag(); sd.on = true; sd.p0 = sd.p = sp(e); sd.f0 = frAtX(sp(e).x);
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:363:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  363 |         if (frames() == 0) return; sd = Drag(); sd.on = true; sd.p0 = sd.p = sp(e); sd.f0 = frAtX(sp(e).x);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:378:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  378 |         if (frames() == 0) return; sd = Drag(); sd.on = true; sd.p0 = sd.p = sp(e); sd.f0 = frAtX(sp(e).x);
       |                                    ^~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void {anonymous}::Overview::tick()’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:444:32: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  444 |     void tick() { if (d.vStart != lastS || d.vLen != lastL) { lastS = d.vStart; lastL = d.vLen; repaint(); } }
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:459:32: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  459 |     void tick() { if (d.vStart != lastS || d.vLen != lastL) { lastS = d.vStart; lastL = d.vLen; repaint(); } }
       |                       ~~~~~~~~~^~~~~~~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:444:51: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  444 |     void tick() { if (d.vStart != lastS || d.vLen != lastL) { lastS = d.vStart; lastL = d.vLen; repaint(); } }
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:459:51: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  459 |     void tick() { if (d.vStart != lastS || d.vLen != lastL) { lastS = d.vStart; lastL = d.vLen; repaint(); } }
       |                                            ~~~~~~~^~~~~~~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Overview::mouseDown(const juce::MouseEvent&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:463:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  463 |         if (frames() == 0) return; mode = hit((float) e.x);
-      |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:463:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  463 |         if (frames() == 0) return; mode = hit((float) e.x);
-      |                                    ^~~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Overview::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:481:102: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  481 |         if (std::abs(w.deltaX) > std::abs(w.deltaY) || e.mods.isShiftDown()) { d.vStart -= (w.deltaX != 0 ? w.deltaX : w.deltaY) * d.vLen * 0.5; d.clampView(); d.repaint(); repaint(); }
-      |                                                                                             ~~~~~~~~~^~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp: In member function ‘bool MeowProcessor::saveFile(const juce::File&, bool)’:
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowProcessor.cpp:213:94: warning: ‘juce::AudioFormatWriter* juce::AudioFormat::createWriterFor(juce::OutputStream*, double, unsigned int, int, const juce::StringPairArray&, int)’ is deprecated: Use the function taking an AudioFormatWriterOptions instead. [-Wdeprecated-declarations]
   213 |     juce::FlacAudioFormat fmt; std::unique_ptr<juce::AudioFormatWriter> w(fmt.createWriterFor(os.get(), a.sr, 2, bits, {}, 0)); if (!w) return false;
@@ -152,73 +141,84 @@ In file included from /home/runner/work/Meowcorder/Meowcorder/build/_deps/juce-s
 /home/runner/work/Meowcorder/Meowcorder/build/_deps/juce-src/modules/juce_audio_formats/format/juce_AudioFormat.h:179:24: note: declared here
   179 |     AudioFormatWriter* createWriterFor (OutputStream* streamToWriteTo,
       |                        ^~~~~~~~~~~~~~~
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Overview::mouseDown(const juce::MouseEvent&)’:
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:478:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  478 |         if (frames() == 0) return; mode = hit((float) e.x);
+      |         ^~
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:478:36: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  478 |         if (frames() == 0) return; mode = hit((float) e.x);
+      |                                    ^~~~
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void {anonymous}::Overview::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&)’:
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:496:102: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  496 |         if (std::abs(w.deltaX) > std::abs(w.deltaY) || e.mods.isShiftDown()) { d.vStart -= (w.deltaX != 0 ? w.deltaX : w.deltaY) * d.vLen * 0.5; d.clampView(); d.repaint(); repaint(); }
+      |                                                                                             ~~~~~~~~~^~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void LiveStrip::paint(juce::Graphics&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:566:102: warning: conversion to ‘std::size_t’ {aka ‘long unsigned int’} from ‘sizetype’ may change the sign of the result [-Wsign-conversion]
-  566 |         mn.assign((size_t) w, 0.f); mx.assign((size_t) w, 0.f); std::unique_ptr<bool[]> okb(new bool[(size_t) w]); p.livePeaks(3.0, w, mn.data(), mx.data(), okb.get());
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:581:102: warning: conversion to ‘std::size_t’ {aka ‘long unsigned int’} from ‘sizetype’ may change the sign of the result [-Wsign-conversion]
+  581 |         mn.assign((size_t) w, 0.f); mx.assign((size_t) w, 0.f); std::unique_ptr<bool[]> okb(new bool[(size_t) w]); p.livePeaks(3.0, w, mn.data(), mx.data(), okb.get());
       |                                                                                                      ^~~~~~~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void WarpPanel::updateInfo()’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:620:17: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  620 |         t += st != 0 ? "Pitch " + String(st > 0 ? "+" : "") + String(st, 2) + " semitones." : String("Pitch unchanged."); if (info.isNotEmpty()) { t = info + "  " + t; info = {}; }
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:635:17: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  635 |         t += st != 0 ? "Pitch " + String(st > 0 ? "+" : "") + String(st, 2) + " semitones." : String("Pitch unchanged."); if (info.isNotEmpty()) { t = info + "  " + t; info = {}; }
       |              ~~~^~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In constructor ‘MeowEditor::Impl::Impl(MeowEditor&, MeowProcessor&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:653:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
-  653 |         for (auto* b : { &loop, &play, &stop, &rec, &monitor }) c.addAndMakeVisible(*b); c.addAndMakeVisible(recOpt);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:668:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
+  668 |         for (auto* b : { &loop, &play, &stop, &rec, &monitor }) c.addAndMakeVisible(*b); c.addAndMakeVisible(recOpt);
       |         ^~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:653:90: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
-  653 |         for (auto* b : { &loop, &play, &stop, &rec, &monitor }) c.addAndMakeVisible(*b); c.addAndMakeVisible(recOpt);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:668:90: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+  668 |         for (auto* b : { &loop, &play, &stop, &rec, &monitor }) c.addAndMakeVisible(*b); c.addAndMakeVisible(recOpt);
       |                                                                                          ^
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In lambda function:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:659:70: warning: declaration of ‘tip’ shadows a member of ‘MeowEditor::Impl’ [-Wshadow]
-  659 |         auto knob = [&](juce::Slider& s, const char* id, const char* tip, const String& suffix) { s.setSliderStyle(juce::Slider::RotaryVerticalDrag); s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 66, 14); s.setTooltip(tip); s.setTextValueSuffix(suffix);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:674:70: warning: declaration of ‘tip’ shadows a member of ‘MeowEditor::Impl’ [-Wshadow]
+  674 |         auto knob = [&](juce::Slider& s, const char* id, const char* tip, const String& suffix) { s.setSliderStyle(juce::Slider::RotaryVerticalDrag); s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 66, 14); s.setTooltip(tip); s.setTextValueSuffix(suffix);
       |                                                          ~~~~~~~~~~~~^~~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:1101:125: note: shadowed declaration is here
- 1101 |     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> loopA, monA; std::unique_ptr<juce::TooltipWindow> tip; std::unique_ptr<juce::FileChooser> chooser;
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:1116:125: note: shadowed declaration is here
+ 1116 |     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> loopA, monA; std::unique_ptr<juce::TooltipWindow> tip; std::unique_ptr<juce::FileChooser> chooser;
       |                                                                                                                             ^~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In lambda function:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:685:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  685 |             if (tp != nullptr) for (int i = 0; i < tp->choices.size(); ++i) m.addItem(tp->choices[i], true, i == cur, [tp, i] { *tp = i; }); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&takeB)); };
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:700:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  700 |             if (tp != nullptr) for (int i = 0; i < tp->choices.size(); ++i) m.addItem(tp->choices[i], true, i == cur, [tp, i] { *tp = i; }); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&takeB)); };
       |             ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:685:142: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  685 |             if (tp != nullptr) for (int i = 0; i < tp->choices.size(); ++i) m.addItem(tp->choices[i], true, i == cur, [tp, i] { *tp = i; }); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&takeB)); };
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:700:142: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  700 |             if (tp != nullptr) for (int i = 0; i < tp->choices.size(); ++i) m.addItem(tp->choices[i], true, i == cur, [tp, i] { *tp = i; }); m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&takeB)); };
       |                                                                                                                                              ^
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In static member function ‘static juce::Colour MeowEditor::Impl::groupColour(const juce::String&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:777:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  777 |         if (g == "Edit") return Colour(0xff6cc9f5); if (g == "Stereo") return Colour(0xffa43dff); if (g == "Time") return Colour(0xffff9000); if (g == "Colour") return Colour(0xffffd100); if (g == "Tone") return Colour(0xffff1383);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:792:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  792 |         if (g == "Edit") return Colour(0xff6cc9f5); if (g == "Stereo") return Colour(0xffa43dff); if (g == "Time") return Colour(0xffff9000); if (g == "Colour") return Colour(0xffffd100); if (g == "Tone") return Colour(0xffff1383);
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:777:53: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  777 |         if (g == "Edit") return Colour(0xff6cc9f5); if (g == "Stereo") return Colour(0xffa43dff); if (g == "Time") return Colour(0xffff9000); if (g == "Colour") return Colour(0xffffd100); if (g == "Tone") return Colour(0xffff1383);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:792:53: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  792 |         if (g == "Edit") return Colour(0xff6cc9f5); if (g == "Stereo") return Colour(0xffa43dff); if (g == "Time") return Colour(0xffff9000); if (g == "Colour") return Colour(0xffffd100); if (g == "Tone") return Colour(0xffff1383);
       |                                                     ^~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void MeowEditor::Impl::openWarp()’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:838:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  838 |         if (p.doc.audio.frames() == 0) return; closeBox();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:853:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  853 |         if (p.doc.audio.frames() == 0) return; closeBox();
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:838:48: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  838 |         if (p.doc.audio.frames() == 0) return; closeBox();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:853:48: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  853 |         if (p.doc.audio.frames() == 0) return; closeBox();
       |                                                ^~~~~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘juce::PopupMenu MeowEditor::Impl::warpMenu()’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:852:94: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  852 |         m.addItem("Bake in", has && (p.warpActive() || (p.warp.keepFormants && p.warp.fshift != 0)), false, [this] { p.bakeWarp(false); display.fitAll(); updateChips(); refreshInfo(); });
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:867:94: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  867 |         m.addItem("Bake in", has && (p.warpActive() || (p.warp.keepFormants && p.warp.fshift != 0)), false, [this] { p.bakeWarp(false); display.fitAll(); updateChips(); refreshInfo(); });
       |                                                                                ~~~~~~~~~~~~~~^~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void MeowEditor::Impl::openOp(int, juce::Component*)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:867:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  867 |         if (p.doc.audio.frames() == 0) return; closeBox();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:882:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  882 |         if (p.doc.audio.frames() == 0) return; closeBox();
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:867:48: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  867 |         if (p.doc.audio.frames() == 0) return; closeBox();
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:882:48: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  882 |         if (p.doc.audio.frames() == 0) return; closeBox();
       |                                                ^~~~~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘void MeowEditor::Impl::applyOpNow(int)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:873:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  873 |         if (p.doc.audio.frames() == 0) return; float v[mc::kMaxOpParams]; mc::defaultParams(op, v); if (p.doc.last.op == op) for (int i = 0; i < mc::kMaxOpParams; ++i) v[i] = p.doc.last.p[i];
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:888:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  888 |         if (p.doc.audio.frames() == 0) return; float v[mc::kMaxOpParams]; mc::defaultParams(op, v); if (p.doc.last.op == op) for (int i = 0; i < mc::kMaxOpParams; ++i) v[i] = p.doc.last.p[i];
       |         ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:873:48: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  873 |         if (p.doc.audio.frames() == 0) return; float v[mc::kMaxOpParams]; mc::defaultParams(op, v); if (p.doc.last.op == op) for (int i = 0; i < mc::kMaxOpParams; ++i) v[i] = p.doc.last.p[i];
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:888:48: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  888 |         if (p.doc.audio.frames() == 0) return; float v[mc::kMaxOpParams]; mc::defaultParams(op, v); if (p.doc.last.op == op) for (int i = 0; i < mc::kMaxOpParams; ++i) v[i] = p.doc.last.p[i];
       |                                                ^~~~~
 /home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp: In member function ‘virtual void MeowEditor::mouseDoubleClick(const juce::MouseEvent&)’:
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:1117:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
- 1117 |     if (!impl) return; const auto p = e.getEventRelativeTo(this).getPosition(); if (p.x < kCheek * impl->scale() || p.x > getWidth() - kCheek * impl->scale()) setSize(kBaseW, kBaseH);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:1132:5: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+ 1132 |     if (!impl) return; const auto p = e.getEventRelativeTo(this).getPosition(); if (p.x < kCheek * impl->scale() || p.x > getWidth() - kCheek * impl->scale()) setSize(kBaseW, kBaseH);
       |     ^~
-/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:1117:24: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
- 1117 |     if (!impl) return; const auto p = e.getEventRelativeTo(this).getPosition(); if (p.x < kCheek * impl->scale() || p.x > getWidth() - kCheek * impl->scale()) setSize(kBaseW, kBaseH);
+/home/runner/work/Meowcorder/Meowcorder/src/plugin/MeowEditor.cpp:1132:24: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+ 1132 |     if (!impl) return; const auto p = e.getEventRelativeTo(this).getPosition(); if (p.x < kCheek * impl->scale() || p.x > getWidth() - kCheek * impl->scale()) setSize(kBaseW, kBaseH);
       |                        ^~~~~
 [ 40%] Building CXX object CMakeFiles/Meowcorder.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics.cpp.o
 [ 41%] Building CXX object CMakeFiles/Meowcorder.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_2.cpp.o
@@ -255,19 +255,19 @@ In file included from /home/runner/work/Meowcorder/Meowcorder/build/_deps/juce-s
 [ 72%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
 [ 75%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
 [ 75%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 77%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 79%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
-[ 80%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 82%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 83%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 85%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 87%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
-[ 88%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
-[ 90%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 91%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 93%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
-[ 95%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
-[ 96%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
+[ 77%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
+[ 79%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
+[ 80%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
+[ 82%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
+[ 83%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
+[ 85%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
+[ 87%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
+[ 88%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[ 91%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[ 91%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
+[ 93%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
+[ 95%] Building CXX object CMakeFiles/Meowcorder_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
+[ 96%] Building CXX object CMakeFiles/Meowcorder_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
 [ 98%] Linking CXX executable Meowcorder_artefacts/Release/Standalone/Meowcorder
 [ 98%] Built target Meowcorder_Standalone
 [100%] Linking CXX shared module Meowcorder_artefacts/Release/VST3/Meowcorder.vst3/Contents/x86_64-linux/Meowcorder.so
@@ -275,7 +275,7 @@ removing moduleinfo.json
 creating /home/runner/work/Meowcorder/Meowcorder/build/Meowcorder_artefacts/Release/VST3/Meowcorder.vst3/Contents/Resources/moduleinfo.json
 [100%] Built target Meowcorder_VST3
 Started validating: /home/runner/work/Meowcorder/Meowcorder/build/Meowcorder_artefacts/Release/VST3/Meowcorder.vst3
-Random seed: 0x55baaee
+Random seed: 0x77ad75a
 Validation started
 Strictness level: 5
 -----------------------------------------------------------------
@@ -391,10 +391,10 @@ Main bus num output channels: 2
 Completed tests in pluginval / Restoring default layout
 SUCCESS
 ALSA lib seq_hw.c:540:(snd_seq_hw_open) [error.sequencer] open /dev/snd/seq failed: No such file or directory
--rw-r--r-- 1 runner runner 241719 Nov 15 04:14 snap1.png
+-rw-r--r-- 1 runner runner 241719 Nov 28 00:24 snap1.png
 ALSA lib seq_hw.c:540:(snd_seq_hw_open) [error.sequencer] open /dev/snd/seq failed: No such file or directory
--rw-r--r-- 1 runner runner 448282 Nov 15 04:14 snap2.png
+-rw-r--r-- 1 runner runner 448909 Nov 28 00:24 snap2.png
 ALSA lib seq_hw.c:540:(snd_seq_hw_open) [error.sequencer] open /dev/snd/seq failed: No such file or directory
--rw-r--r-- 1 runner runner 227762 Nov 15 04:14 snap3.png
+-rw-r--r-- 1 runner runner 227762 Nov 28 00:24 snap3.png
 ALSA lib seq_hw.c:540:(snd_seq_hw_open) [error.sequencer] open /dev/snd/seq failed: No such file or directory
--rw-r--r-- 1 runner runner 350977 Nov 15 04:14 snap4.png
+-rw-r--r-- 1 runner runner 351435 Nov 28 00:24 snap4.png
