@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -619,6 +620,7 @@ public:
     bool spectralCopy (const SpecRegion& r) { SpecClip c = mc::spectralCopy (audio, r); if (!c.valid()) return false; sclip = std::move (c); return true; }
     bool hasSpectralClip() const { return sclip.valid(); }
     const SpecClip& spectralClip() const { return sclip; }
+    const Audio* undoTopAudio() const { return undoStack.empty() ? nullptr : &undoStack.back().a; }   // the sound as it was before the current stroke
     void cancelEdit() { if (!undoStack.empty()) undoStack.pop_back(); }   // drops the step beginEdit made when the stroke changed nothing
     bool spectralPaste (double atFrame, double destHz)
     {

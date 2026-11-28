@@ -18,4 +18,11 @@ int main()
         double s0 = 0, s1 = 0, q = 0; for (size_t i = 0; i < b.frames(); ++i) { s0 += b.ch[0][i]; s1 += b.ch[1][i]; q += (double) b.ch[0][i] * b.ch[0][i] + (double) b.ch[1][i] * b.ch[1][i]; }
         std::printf ("%s %zu %zu %.6f %.6f %.6f %.6f %.6f\n", kOps[op].id, b.frames(), e, s0, s1, q, b.ch[0][b.frames() / 2], b.ch[1][b.frames() / 3]);
     }
+    {   // spectral eraser stroke: a diagonal run of small stamps, sent in two batches
+        Audio b = a; EraseStroke st (a, 1.0 / 20.0); std::vector<SpecRegion> r1, r2;
+        for (int i = 0; i < 40; ++i) { SpecRegion r; r.t0 = 6000 + i * 150; r.t1 = r.t0 + 600; r.f0 = 300.0 * std::pow (1.06, i); r.f1 = r.f0 * 1.5; (i < 22 ? r1 : r2).push_back (r); }
+        st.addAll (b, r1); st.addAll (b, r2);
+        double s0 = 0, s1 = 0, q = 0; for (size_t i = 0; i < b.frames(); ++i) { s0 += b.ch[0][i]; s1 += b.ch[1][i]; q += (double) b.ch[0][i] * b.ch[0][i] + (double) b.ch[1][i] * b.ch[1][i]; }
+        std::printf ("eraseStroke %zu %zu %.6f %.6f %.6f %.6f %.6f\n", b.frames(), b.frames(), s0, s1, q, b.ch[0][b.frames() / 2], b.ch[1][b.frames() / 3]);
+    }
 }

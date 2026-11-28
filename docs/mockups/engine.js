@@ -225,6 +225,56 @@ function spectralEdit(a, regions, mode, gainDb) {
     for (let k = 0; k <= N / 2; ++k) { const v = m[k]; if (v <= 0) continue; const gk = 1 + v * (g - 1); re[k] *= gk; im[k] *= gk; if (k > 0 && k < N / 2) { re[N - k] *= gk; im[N - k] *= gk; } }
   });
 }
+// Spectral eraser stroke. Every stamp of the brush is cut out of the ORIGINAL sound (the snapshot taken when the stroke began), never out of
+// the already erased sound, so a stroke made of many small stamps adds up to one clean cut: out = orig - sum over rows of w_row(t) * band_row(orig).
+// Rows are a fixed log frequency grid (rowOct octaves each); the row filters share their edges, so neighbouring rows add up to exactly the band.
+// w_row(t) is the largest time taper of the stamps that touched the row, so overlapping stamps never cut twice and leave nothing between them.
+class EraseStroke {
+  constructor(orig, rowOct) { this.o = orig; this.q = Math.max(1 / 96, rowOct || 1 / 24); this.rows = new Map(); }
+  static taper(v, t) { const u = Math.min(1, (t - v.a + .5) / v.fa, (v.b - t - .5) / v.fb); return u <= 0 ? 0 : .5 - .5 * Math.cos(PI * u); }
+  add(a, r) {
+    const o = this.o, sr = o.sr, n = Math.min(o.frames, a.frames), q = this.q, fj = j => 20 * Math.pow(2, j * q);
+    const f0 = Math.max(20, r.f0), f1 = Math.min(sr / 2, Math.max(r.f1, f0));
+    const j0 = Math.max(0, Math.round(Math.log2(f0 / 20) / q)); let j1 = Math.round(Math.log2(f1 / 20) / q) - 1; if (j1 < j0) j1 = j0;
+    // time span: the box, with short fades. A band cannot be cut cleanly in less time than about 1 / its width, so a very short box is widened to that.
+    const T = r.t1 - r.t0, c = (r.t0 + r.t1) / 2, Fb = Math.min(sr / 2, fj(j1 + 1)) - fj(j0), feMin = Math.min(.1 * sr, .75 * sr / Math.max(1, Fb));
+    let fe = clampf(Math.floor((r.fe || T) / 4), 16, Math.floor(sr * .02)), A = r.t0, B = r.t1; if (feMin > fe) { fe = feMin; const h = Math.max(T / 2, fe); A = c - h; B = c + h; }
+    A = Math.max(0, Math.floor(A)); B = Math.min(n, Math.ceil(B)); if (B <= A) return false;
+    // per row the erased time is the union of its stamps: boxes that touch are joined into one, so there is no dip where two stamps meet.
+    // contiguous rows with the same history share one filter pass
+    const groups = []; let last = null, lo = A, hi = B;
+    for (let j = j0; j <= j1; ++j) {
+      const h = (this.rows.get(j) || []).filter(v => v.b >= A && v.a <= B), key = h.map(v => v.a + ':' + v.b + ':' + v.fa + ':' + v.fb).join('|');
+      if (last && last.key === key) { last.j1 = j; continue; }
+      const M = { a: A, b: B, fa: fe, fb: fe }; for (const v of h) { if (v.a < M.a) { M.a = v.a; M.fa = v.fa; } if (v.b > M.b) { M.b = v.b; M.fb = v.fb; } lo = Math.min(lo, A - Math.ceil(Math.max(v.fa, v.fb))); hi = Math.max(hi, B + Math.ceil(Math.max(v.fa, v.fb))); }
+      groups.push(last = { j0: j, j1: j, key, h, M });
+    }
+    lo = Math.max(0, lo); hi = Math.min(n, hi);
+    const rowHz = fj(j0) * (Math.pow(2, q) - 1), P = clampf(Math.ceil(2 * sr / rowHz), 2048, 28000), s = Math.max(0, lo - P), e = Math.min(n, hi + P), L = e - s;
+    let N = 1; while (N < L) N <<= 1; const df = sr / N;
+    const edge = (j, k) => { const f = fj(j), tr = Math.max(3 * df, .15 * f * (Math.pow(2, q) - 1)) / df, u = clampf((k - f / df) / tr + .5, 0, 1); return u * u * (3 - 2 * u); };
+    const R = new Float64Array(N), I = new Float64Array(N), re = new Float64Array(N), im = new Float64Array(N), t0 = Math.min(P / 2, lo - s), t1 = Math.min(P / 2, e - hi), top = j => fj(j) >= sr / 2;
+    for (const ch of [0, 1]) {
+      const src = ch ? o.r : o.l, x = ch ? a.r : a.l; R.fill(0); I.fill(0);
+      for (let i = 0; i < L; ++i) { let v = src[s + i]; if (i < t0) v *= .5 - .5 * Math.cos(PI * (i + .5) / t0); else if (L - 1 - i < t1) v *= .5 - .5 * Math.cos(PI * (L - i - .5) / t1); R[i] = v; }
+      fft(R, I);
+      for (const g of groups) {
+        re.fill(0); im.fill(0); const hiOpen = top(g.j1 + 1), kA = Math.max(0, Math.floor(fj(g.j0) / df * .8) - 4), kB = hiOpen ? N / 2 : Math.min(N / 2, Math.ceil(fj(g.j1 + 1) / df * 1.25) + 4);
+        for (let k = kA; k <= kB; ++k) { const m = Math.max(0, edge(g.j0, k) - (hiOpen ? 0 : edge(g.j1 + 1, k))); if (m <= 0) continue; re[k] = R[k] * m; im[k] = I[k] * m; if (k > 0 && k < N / 2) { re[N - k] = R[N - k] * m; im[N - k] = I[N - k] * m; } }
+        ifft(re, im);
+        for (let p = lo; p < hi; ++p) { let w0 = 0; for (const v of g.h) { const w = EraseStroke.taper(v, p); if (w > w0) w0 = w; } const d = EraseStroke.taper(g.M, p) - w0; if (d !== 0) x[p] -= d * re[p - s]; }
+      }
+    }
+    for (const g of groups) for (let j = g.j0; j <= g.j1; ++j) { const keep = (this.rows.get(j) || []).filter(v => !(v.b >= A && v.a <= B)); keep.push({ a: g.M.a, b: g.M.b, fa: g.M.fa, fb: g.M.fb }); this.rows.set(j, keep); }
+    return true;
+  }
+  // Several stamps at once: stamps on the same rows that touch in time are joined into one longer box first (same result, far less work).
+  addAll(a, rects) {
+    const q = this.q, key = r => Math.round(Math.log2(Math.max(20, r.f0) / 20) / q) + ':' + Math.round(Math.log2(Math.max(20, r.f1) / 20) / q), out = []; let did = false;
+    for (const r of rects) { const k = key(r), m = out.find(v => v.k === k && r.t0 <= v.t1 && r.t1 >= v.t0); if (m) { m.t0 = Math.min(m.t0, r.t0); m.t1 = Math.max(m.t1, r.t1); } else out.push({ k, t0: r.t0, t1: r.t1, f0: r.f0, f1: r.f1, fe: r.t1 - r.t0 }); }
+    for (const r of out) did = this.add(a, r) || did; return did;
+  }
+}
 function spectralCopy(a, r) {
   if (!a.frames) return null; const sr = a.sr, kLo = Math.max(0, Math.floor(r.f0 * SN / sr) - 2), kHi = Math.min(SN / 2, Math.ceil(r.f1 * SN / sr) + 2), nb = kHi - kLo + 1;
   const j0 = Math.ceil((r.t0 - SN / 4 - SN / 2) / SH), j1 = Math.floor((r.t1 + SN / 4 - SN / 2) / SH), nf = Math.max(1, j1 - j0 + 1), m = new Float64Array(SN / 2 + 1), re = new Float64Array(SN), im = new Float64Array(SN), n = a.frames;
@@ -610,6 +660,6 @@ function pencilWave(a, f0, v0, f1, v1, lane) { // lane: -1 both sides, 0 left, 1
   for (let f = Math.max(0, f0); f <= Math.min(a.frames - 1, f1); ++f) { const t = f1 === f0 ? 1 : (f - f0) / (f1 - f0), v = Math.max(-1, Math.min(1, v0 + (v1 - v0) * t)); if (lane !== 1) a.l[f] = v; if (lane !== 0) a.r[f] = v; }
 }
 
-const MC = { specAt, pencilTone, pencilWave, resample, resampleCh, pvStretch, pitchShift, pitchShiftRange, formantCorrect, warpAudio, detectPitch, detectNotes, detectBpm, quantize, channelOp, isMonoAudio, peakOverviewCh, spectralEdit, spectralCopy, spectralPaste, SN, SH, Audio, Editor, Recorder, applyOp, defaultParams, encodeWav, decodeWav, spectrogram, peakOverview, detectTransients, ID, Colour, dbToLin, linToDb };
+const MC = { specAt, pencilTone, pencilWave, resample, resampleCh, pvStretch, pitchShift, pitchShiftRange, formantCorrect, warpAudio, detectPitch, detectNotes, detectBpm, quantize, channelOp, isMonoAudio, peakOverviewCh, EraseStroke, spectralEdit, spectralCopy, spectralPaste, SN, SH, Audio, Editor, Recorder, applyOp, defaultParams, encodeWav, decodeWav, spectrogram, peakOverview, detectTransients, ID, Colour, dbToLin, linToDb };
 if (typeof module !== 'undefined' && module.exports) module.exports = MC; else root.MC = MC;
 })(typeof window !== 'undefined' ? window : globalThis);

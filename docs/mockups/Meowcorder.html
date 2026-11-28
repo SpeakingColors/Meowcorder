@@ -319,7 +319,7 @@ header.top { grid-template-columns: auto minmax(0,1fr); padding-bottom: 6px; }
           <canvas id="live" width="1000" height="34" data-tip="Input, always listening: the last 3 seconds. The pink band is the pre-roll that a recording would include."></canvas>
           <div class="viewbar" id="viewbar"></div>
           <div class="viewtools" id="viewtools">
-            <div class="spectools" id="spectools" hidden><div class="seg tools" id="toolSeg"></div><label>Amp <select id="ampdb" data-tip="Level change the Amp tool applies to the box."><option value="-24">-24 dB</option><option value="-12">-12 dB</option><option value="-6">-6 dB</option><option value="-3">-3 dB</option><option value="3">+3 dB</option><option value="6" selected>+6 dB</option><option value="12">+12 dB</option></select></label><label>Pen <select id="pdb" data-tip="Level of the tone the Pencil draws."><option value="-36">-36 dB</option><option value="-24">-24 dB</option><option value="-18" selected>-18 dB</option><option value="-12">-12 dB</option><option value="-6">-6 dB</option></select></label><label>Brush <select id="brush" data-tip="Size of the Eraser brush."><option value="6">Small</option><option value="12" selected>Medium</option><option value="24">Large</option></select></label><span class="hint" id="toolHint"></span></div>
+            <div class="spectools" id="spectools" hidden><div class="seg tools" id="toolSeg"></div><label>Amp <select id="ampdb" data-tip="Level change the Amp tool applies to the box."><option value="-24">-24 dB</option><option value="-12">-12 dB</option><option value="-6">-6 dB</option><option value="-3">-3 dB</option><option value="3">+3 dB</option><option value="6" selected>+6 dB</option><option value="12">+12 dB</option></select></label><label>Pencil level <select id="pdb" data-tip="Level of the tone the Pencil draws. It has nothing to do with the Eraser: the Eraser always removes everything under the brush."><option value="-36">-36 dB</option><option value="-24">-24 dB</option><option value="-18" selected>-18 dB</option><option value="-12">-12 dB</option><option value="-6">-6 dB</option></select></label><label>Eraser size <select id="brush" data-tip="Size of the Eraser brush. The Eraser removes everything under the brush in one pass."><option value="6">Small</option><option value="12" selected>Medium</option><option value="24">Large</option></select></label><span class="hint" id="toolHint"></span></div>
             <div class="spectools" id="pitchtools" hidden><button id="pSnapAll" data-tip="Moves every note to the nearest exact semitone. Like a tuner for the whole sound, or for the selection.">Snap notes to semitones</button><div class="seg" id="pFormSeg"><button data-v="0" data-tip="The voice character moves with the pitch, like speeding a tape.">Formants follow</button><button data-v="1" data-tip="Keeps the voice character (the formants) while the pitch changes. Best for voices and instruments.">Keep formants</button></div><label>Drag <select id="pSnap" data-tip="How a dragged note lands."><option value="1" selected>Whole semitones</option><option value="0">Free (cents)</option></select></label><span class="hint" id="pitchHint">Drag a note up or down to change its pitch. Double click a note to snap it.</span></div>
           </div>
           <div class="dv" id="dv">
@@ -593,6 +593,56 @@ function spectralEdit(a, regions, mode, gainDb) {
     if (ch === 0) any = maskBins(regions, c, a.sr, m, N); if (!any) return;
     for (let k = 0; k <= N / 2; ++k) { const v = m[k]; if (v <= 0) continue; const gk = 1 + v * (g - 1); re[k] *= gk; im[k] *= gk; if (k > 0 && k < N / 2) { re[N - k] *= gk; im[N - k] *= gk; } }
   });
+}
+// Spectral eraser stroke. Every stamp of the brush is cut out of the ORIGINAL sound (the snapshot taken when the stroke began), never out of
+// the already erased sound, so a stroke made of many small stamps adds up to one clean cut: out = orig - sum over rows of w_row(t) * band_row(orig).
+// Rows are a fixed log frequency grid (rowOct octaves each); the row filters share their edges, so neighbouring rows add up to exactly the band.
+// w_row(t) is the largest time taper of the stamps that touched the row, so overlapping stamps never cut twice and leave nothing between them.
+class EraseStroke {
+  constructor(orig, rowOct) { this.o = orig; this.q = Math.max(1 / 96, rowOct || 1 / 24); this.rows = new Map(); }
+  static taper(v, t) { const u = Math.min(1, (t - v.a + .5) / v.fa, (v.b - t - .5) / v.fb); return u <= 0 ? 0 : .5 - .5 * Math.cos(PI * u); }
+  add(a, r) {
+    const o = this.o, sr = o.sr, n = Math.min(o.frames, a.frames), q = this.q, fj = j => 20 * Math.pow(2, j * q);
+    const f0 = Math.max(20, r.f0), f1 = Math.min(sr / 2, Math.max(r.f1, f0));
+    const j0 = Math.max(0, Math.round(Math.log2(f0 / 20) / q)); let j1 = Math.round(Math.log2(f1 / 20) / q) - 1; if (j1 < j0) j1 = j0;
+    // time span: the box, with short fades. A band cannot be cut cleanly in less time than about 1 / its width, so a very short box is widened to that.
+    const T = r.t1 - r.t0, c = (r.t0 + r.t1) / 2, Fb = Math.min(sr / 2, fj(j1 + 1)) - fj(j0), feMin = Math.min(.1 * sr, .75 * sr / Math.max(1, Fb));
+    let fe = clampf(Math.floor((r.fe || T) / 4), 16, Math.floor(sr * .02)), A = r.t0, B = r.t1; if (feMin > fe) { fe = feMin; const h = Math.max(T / 2, fe); A = c - h; B = c + h; }
+    A = Math.max(0, Math.floor(A)); B = Math.min(n, Math.ceil(B)); if (B <= A) return false;
+    // per row the erased time is the union of its stamps: boxes that touch are joined into one, so there is no dip where two stamps meet.
+    // contiguous rows with the same history share one filter pass
+    const groups = []; let last = null, lo = A, hi = B;
+    for (let j = j0; j <= j1; ++j) {
+      const h = (this.rows.get(j) || []).filter(v => v.b >= A && v.a <= B), key = h.map(v => v.a + ':' + v.b + ':' + v.fa + ':' + v.fb).join('|');
+      if (last && last.key === key) { last.j1 = j; continue; }
+      const M = { a: A, b: B, fa: fe, fb: fe }; for (const v of h) { if (v.a < M.a) { M.a = v.a; M.fa = v.fa; } if (v.b > M.b) { M.b = v.b; M.fb = v.fb; } lo = Math.min(lo, A - Math.ceil(Math.max(v.fa, v.fb))); hi = Math.max(hi, B + Math.ceil(Math.max(v.fa, v.fb))); }
+      groups.push(last = { j0: j, j1: j, key, h, M });
+    }
+    lo = Math.max(0, lo); hi = Math.min(n, hi);
+    const rowHz = fj(j0) * (Math.pow(2, q) - 1), P = clampf(Math.ceil(2 * sr / rowHz), 2048, 28000), s = Math.max(0, lo - P), e = Math.min(n, hi + P), L = e - s;
+    let N = 1; while (N < L) N <<= 1; const df = sr / N;
+    const edge = (j, k) => { const f = fj(j), tr = Math.max(3 * df, .15 * f * (Math.pow(2, q) - 1)) / df, u = clampf((k - f / df) / tr + .5, 0, 1); return u * u * (3 - 2 * u); };
+    const R = new Float64Array(N), I = new Float64Array(N), re = new Float64Array(N), im = new Float64Array(N), t0 = Math.min(P / 2, lo - s), t1 = Math.min(P / 2, e - hi), top = j => fj(j) >= sr / 2;
+    for (const ch of [0, 1]) {
+      const src = ch ? o.r : o.l, x = ch ? a.r : a.l; R.fill(0); I.fill(0);
+      for (let i = 0; i < L; ++i) { let v = src[s + i]; if (i < t0) v *= .5 - .5 * Math.cos(PI * (i + .5) / t0); else if (L - 1 - i < t1) v *= .5 - .5 * Math.cos(PI * (L - i - .5) / t1); R[i] = v; }
+      fft(R, I);
+      for (const g of groups) {
+        re.fill(0); im.fill(0); const hiOpen = top(g.j1 + 1), kA = Math.max(0, Math.floor(fj(g.j0) / df * .8) - 4), kB = hiOpen ? N / 2 : Math.min(N / 2, Math.ceil(fj(g.j1 + 1) / df * 1.25) + 4);
+        for (let k = kA; k <= kB; ++k) { const m = Math.max(0, edge(g.j0, k) - (hiOpen ? 0 : edge(g.j1 + 1, k))); if (m <= 0) continue; re[k] = R[k] * m; im[k] = I[k] * m; if (k > 0 && k < N / 2) { re[N - k] = R[N - k] * m; im[N - k] = I[N - k] * m; } }
+        ifft(re, im);
+        for (let p = lo; p < hi; ++p) { let w0 = 0; for (const v of g.h) { const w = EraseStroke.taper(v, p); if (w > w0) w0 = w; } const d = EraseStroke.taper(g.M, p) - w0; if (d !== 0) x[p] -= d * re[p - s]; }
+      }
+    }
+    for (const g of groups) for (let j = g.j0; j <= g.j1; ++j) { const keep = (this.rows.get(j) || []).filter(v => !(v.b >= A && v.a <= B)); keep.push({ a: g.M.a, b: g.M.b, fa: g.M.fa, fb: g.M.fb }); this.rows.set(j, keep); }
+    return true;
+  }
+  // Several stamps at once: stamps on the same rows that touch in time are joined into one longer box first (same result, far less work).
+  addAll(a, rects) {
+    const q = this.q, key = r => Math.round(Math.log2(Math.max(20, r.f0) / 20) / q) + ':' + Math.round(Math.log2(Math.max(20, r.f1) / 20) / q), out = []; let did = false;
+    for (const r of rects) { const k = key(r), m = out.find(v => v.k === k && r.t0 <= v.t1 && r.t1 >= v.t0); if (m) { m.t0 = Math.min(m.t0, r.t0); m.t1 = Math.max(m.t1, r.t1); } else out.push({ k, t0: r.t0, t1: r.t1, f0: r.f0, f1: r.f1, fe: r.t1 - r.t0 }); }
+    for (const r of out) did = this.add(a, r) || did; return did;
+  }
 }
 function spectralCopy(a, r) {
   if (!a.frames) return null; const sr = a.sr, kLo = Math.max(0, Math.floor(r.f0 * SN / sr) - 2), kHi = Math.min(SN / 2, Math.ceil(r.f1 * SN / sr) + 2), nb = kHi - kLo + 1;
@@ -979,7 +1029,7 @@ function pencilWave(a, f0, v0, f1, v1, lane) { // lane: -1 both sides, 0 left, 1
   for (let f = Math.max(0, f0); f <= Math.min(a.frames - 1, f1); ++f) { const t = f1 === f0 ? 1 : (f - f0) / (f1 - f0), v = Math.max(-1, Math.min(1, v0 + (v1 - v0) * t)); if (lane !== 1) a.l[f] = v; if (lane !== 0) a.r[f] = v; }
 }
 
-const MC = { specAt, pencilTone, pencilWave, resample, resampleCh, pvStretch, pitchShift, pitchShiftRange, formantCorrect, warpAudio, detectPitch, detectNotes, detectBpm, quantize, channelOp, isMonoAudio, peakOverviewCh, spectralEdit, spectralCopy, spectralPaste, SN, SH, Audio, Editor, Recorder, applyOp, defaultParams, encodeWav, decodeWav, spectrogram, peakOverview, detectTransients, ID, Colour, dbToLin, linToDb };
+const MC = { specAt, pencilTone, pencilWave, resample, resampleCh, pvStretch, pitchShift, pitchShiftRange, formantCorrect, warpAudio, detectPitch, detectNotes, detectBpm, quantize, channelOp, isMonoAudio, peakOverviewCh, EraseStroke, spectralEdit, spectralCopy, spectralPaste, SN, SH, Audio, Editor, Recorder, applyOp, defaultParams, encodeWav, decodeWav, spectrogram, peakOverview, detectTransients, ID, Colour, dbToLin, linToDb };
 if (typeof module !== 'undefined' && module.exports) module.exports = MC; else root.MC = MC;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1503,18 +1553,22 @@ function drawSpec(opaque) {
   const c = LCV.spec, { g, w, h } = prep(c), a = ed.audio; g.clearRect(0, 0, w, h); if (opaque) { g.fillStyle = '#0a0a0c'; g.fillRect(0, 0, w, h); } if (!a.frames) return;
   const key = state.ver + '|' + Math.round(state.viewA) + '|' + Math.round(state.viewB) + '|' + Math.round(w) + '|' + Math.round(h);
   if (key !== specKey || !specCv) {
-    specKey = key; const W = Math.max(1, Math.floor(w)), H = Math.max(1, Math.floor(h)), from = Math.floor(state.viewA), to = Math.ceil(state.viewB), hop = Math.max(64, Math.floor((to - from) / W)), sp = MC.spectrogram(a, from, to, 1024, hop);
+    specKey = key; const W = Math.max(1, Math.floor(w)), H = Math.max(1, Math.floor(h)), from = Math.floor(state.viewA), to = Math.ceil(state.viewB), span0 = to - from, SB = 513, scol = new Float32Array(SB), sp = { bins: SB, frames: W, db: new Float32Array(W * SB) };
+    // every picture column is one transform centred on the time of that column, so the picture lines up with the mouse at any zoom
+    for (let x = 0; x < W; ++x) { MC.specAt(a, from + (x + .5) / W * span0, 1024, scol); sp.db.set(scol, x * SB); }
+    // the long windows for the low end shrink when zoomed in (to about 96 and 192 picture columns of time), so a short edit down there still shows
+    const fppS = span0 / W, p2 = v => { let n = 1024; while (n * 2 <= v) n *= 2; return n; };
     const img = new ImageData(W, H), fMax = a.sr / 2, row = new Int32Array(H); for (let y = 0; y < H; ++y) { const f = 20 * Math.pow(fMax / 20, 1 - y / (H - 1 || 1)); row[y] = clamp(Math.round(f / fMax * (sp.bins - 1)), 0, sp.bins - 1); }
     // fine low end: below about 400 Hz a longer window (4096) is used, so a low tone is drawn where it is and not smeared over 100 Hz; blended up to 900 Hz
-    const LN = 4096, LB = LN / 2 + 1, X0 = 400, X1 = 900, step = Math.max(1, Math.ceil(W / 240)), nc = Math.ceil(W / step), lowDb = new Float32Array(nc * LB), tmp = new Float32Array(LB), span = to - from;
+    const LN = Math.min(4096, p2(fppS * 96)), LB = LN / 2 + 1, X0 = 400, X1 = 900, step = Math.max(1, Math.ceil(W / 240)), nc = Math.ceil(W / step), lowDb = new Float32Array(nc * LB), tmp = new Float32Array(LB), span = to - from;
     const rb = new Int32Array(H), rt = new Float32Array(H), rk = new Float32Array(H); let lowRows = 0;
     for (let y = 0; y < H; ++y) { const f = 20 * Math.pow(fMax / 20, 1 - y / (H - 1 || 1)); if (f < X1) { lowRows++; const bf = f / (a.sr / LN); rb[y] = Math.min(LB - 2, Math.floor(bf)); rt[y] = bf - rb[y]; rk[y] = clamp((f - X0) / (X1 - X0), 0, 1); } else rb[y] = -1; }
     if (lowRows) for (let c = 0; c < nc; ++c) { MC.specAt(a, from + (c * step + step / 2) / W * span, LN, tmp); lowDb.set(tmp, c * LB); }
     // very fine bass: below 100 Hz a 16384 window (2.7 Hz per step) is used, blended into the 4096 one by 200 Hz, so a small edit down there is drawn where it is
-    const VN = 16384, VB = VN / 2 + 1, V0 = 100, V1 = 200, vstep = Math.max(1, Math.ceil(W / 110)), vnc = Math.ceil(W / vstep), vDb = new Float32Array(vnc * VB), vtmp = new Float32Array(VB), vb = new Int32Array(H), vt = new Float32Array(H), vk = new Float32Array(H); let vRows = 0;
+    const VN = Math.min(16384, Math.max(LN, p2(fppS * 192))), VB = VN / 2 + 1, V0 = 100, V1 = 200, vstep = Math.max(1, Math.ceil(W / 110)), vnc = Math.ceil(W / vstep), vDb = new Float32Array(vnc * VB), vtmp = new Float32Array(VB), vb = new Int32Array(H), vt = new Float32Array(H), vk = new Float32Array(H); let vRows = 0;
     for (let y = 0; y < H; ++y) { const f = 20 * Math.pow(fMax / 20, 1 - y / (H - 1 || 1)); if (f < V1) { vRows++; const bf = f / (a.sr / VN); vb[y] = Math.min(VB - 2, Math.floor(bf)); vt[y] = bf - vb[y]; vk[y] = clamp((f - V0) / (V1 - V0), 0, 1); } else vb[y] = -1; }
     if (vRows) for (let c = 0; c < vnc; ++c) { MC.specAt(a, from + (c * vstep + vstep / 2) / W * span, VN, vtmp); vDb.set(vtmp, c * VB); }
-    for (let x = 0; x < W; ++x) { const fr = clamp(Math.floor(x / W * sp.frames), 0, sp.frames - 1), lc = clamp(Math.floor(x / step), 0, nc - 1) * LB; for (let y = 0; y < H; ++y) { let db = sp.db[fr * sp.bins + row[y]];
+    for (let x = 0; x < W; ++x) { const fr = x, lc = clamp(Math.floor(x / step), 0, nc - 1) * LB; for (let y = 0; y < H; ++y) { let db = sp.db[fr * sp.bins + row[y]];
       if (rb[y] >= 0) { const lo = lowDb[lc + rb[y]] * (1 - rt[y]) + lowDb[lc + rb[y] + 1] * rt[y]; db = lo * (1 - rk[y]) + db * rk[y]; }
       if (vb[y] >= 0) { const vc = clamp(Math.floor(x / vstep), 0, vnc - 1) * VB, vlo = vDb[vc + vb[y]] * (1 - vt[y]) + vDb[vc + vb[y] + 1] * vt[y]; db = vlo * (1 - vk[y]) + db * vk[y]; }
       const p = PAL[clamp(Math.round((db + 90) / 90 * 255), 0, 255)], o = (y * W + x) * 4; img.data[o] = p[0]; img.data[o + 1] = p[1]; img.data[o + 2] = p[2]; img.data[o + 3] = 255; } }
@@ -1611,7 +1665,7 @@ function buildRec() {
   h.appendChild(makeKnob({ id: 'pre', name: 'Pre-roll', lo: 0, hi: 3000, def: 200, unit: 'ms', tip: 'How much sound from before the start is included in the recording.', choice: false, choices: [] }, 'Record', () => recP.pre, v => { recP.pre = v; }));
 }
 
-const specC = $('#spec'), TOOLHINT = { mouse: 'Click for the cursor, drag to select a time range.', select: 'Drag a box over time and frequency. Use Cutter, Amp or Copy on the box from the Spectral menu.', scissors: 'Drag across time: that slice is cut out and the gap closes.', cutter: 'Drag a box: the sound inside it is removed, the length stays.', eraser: 'Paint over what should go. It is removed when you let go.', copy: 'Drag a box to copy that piece, then click with Paste where it should land.', paste: 'Click where the copied piece should go. Left edge is time, height is frequency.', amp: 'Drag a box: it gets the level change set next to the tools.', pencil: 'Draw a line on the picture: a pure tone follows your pen, so you can draw new sounds. Drag forward in time. The Pen level is set next to the tools. Click for a short beep.' };
+const specC = $('#spec'), TOOLHINT = { mouse: 'Click for the cursor, drag to select a time range.', select: 'Drag a box over time and frequency. Use Cutter, Amp or Copy on the box from the Spectral menu.', scissors: 'Drag across time: that slice is cut out and the gap closes.', cutter: 'Drag a box: the sound inside it is removed, the length stays.', eraser: 'Paint over what should go. It is removed completely, in one pass, as you paint.', copy: 'Drag a box to copy that piece, then click with Paste where it should land.', paste: 'Click where the copied piece should go. Left edge is time, height is frequency.', amp: 'Drag a box: it gets the level change set next to the tools.', pencil: 'Draw a line on the picture: a pure tone follows your pen, so you can draw new sounds. Drag forward in time. The Pen level is set next to the tools. Click for a short beep.' };
 const TOOLS = [['mouse', 'Mouse'], ['select', 'Selector'], ['scissors', 'Scissors'], ['cutter', 'Cutter'], ['eraser', 'Eraser'], ['copy', 'Copy'], ['paste', 'Paste'], ['amp', 'Amp'], ['pencil', 'Pencil']];
 const TOOLICON = { mouse: 'mouse', select: 'select', scissors: 'cut', cutter: 'cutter', eraser: 'eraser', copy: 'copy', paste: 'paste', amp: 'amp', pencil: 'pencil' };
 TOOLS.forEach(([t, n], i) => { const b = document.createElement('button'); b.dataset.tool = t; b.innerHTML = svgOf(TOOLICON[t]); setTip(b, n, TOOLHINT[t], 'Shift+' + (i + 1)); $('#toolSeg').appendChild(b); });
@@ -1756,11 +1810,16 @@ wave.addEventListener('pointerup', e => { const d = state.drag; if (!d || !d.wp)
 
 function specDone() { state.sreg = null; markEdited(); changed(); }
 // the eraser works while you paint: every 70 ms the new strokes are cut out and the display follows
-function flushEraser(d, force) { const now = performance.now(); if (!d.pending.length || (!force && now - d.lastFlush < 70)) return; MC.spectralEdit(ed.audio, d.pending, 'cut'); d.pending = []; d.did = true; d.lastFlush = now; state.ver++; state.aver++; }
+// One stroke is one cut made from the sound as it was when the stroke began (MC.EraseStroke), so many small stamps add up cleanly.
+function eraserRowOct() { return Math.max(2, state.brush / 4) * Math.log2(fMaxOf() / 20) / Math.max(1, specC.clientHeight - 1); }
+function eraserStamp(d, p) { // stamps from the last one to p, so a fast stroke has no gaps
+  const l = d.last || p, dist = Math.hypot(p.x - l.x, p.y - l.y), n = Math.max(1, Math.ceil(dist / (state.brush / 2)));
+  for (let i = 1; i <= n; ++i) d.pending.push(brushRect({ x: l.x + (p.x - l.x) * i / n, y: l.y + (p.y - l.y) * i / n })); d.rects = [brushRect(p)]; d.last = p; }
+function flushEraser(d, force) { const now = performance.now(); if (!d.pending.length || (!force && now - d.lastFlush < 70)) return; if (!d.stroke) d.stroke = new MC.EraseStroke(ed.undoStack[ed.undoStack.length - 1].a, eraserRowOct()); if (d.stroke.addAll(ed.audio, d.pending)) d.did = true; d.pending = []; d.lastFlush = performance.now(); state.ver++; state.aver++; }
 specC.addEventListener('pointerdown', e => {
   if (!ed.audio.frames) return; specC.setPointerCapture(e.pointerId); hideTip(); const p = spPt(e);
   state.drag = { spec: true, tool: state.tool, p0: p, p, rects: [], pending: [], f0: frAtX(p.x), moved: false, last: null, lastFlush: 0, did: false };
-  if (state.tool === 'eraser') { stopPlay(); ed.pushUndo('Spectral eraser'); const r = brushRect(p); state.drag.rects = [r]; state.drag.pending = [r]; flushEraser(state.drag, true); }
+  if (state.tool === 'eraser') { stopPlay(); ed.pushUndo('Spectral eraser'); eraserStamp(state.drag, p); flushEraser(state.drag, true); }
   if (state.tool === 'pencil') { stopPlay(); ed.pushUndo('Pencil (spectral)'); state.drag.pc = { f: frAtX(p.x), hz: hzAtY(p.y), ph: 0, n: 0 }; }
 });
 specC.addEventListener('pointermove', e => {
@@ -1769,7 +1828,7 @@ specC.addEventListener('pointermove', e => {
   if (!d || !d.spec) return; d.p = p;
   if (d.tool === 'mouse') { if (Math.abs(p.x - d.p0.x) > 3) { d.moved = true; ed.setSelection(d.f0, frAtX(p.x)); syncEdit(); } }
   else if (d.tool === 'pencil') penMove(d, p);
-  else if (d.tool === 'eraser') { const l = d.last || d.p0; if (Math.hypot(p.x - l.x, p.y - l.y) >= state.brush / 2) { const r = brushRect(p); d.rects = [r]; d.pending.push(r); d.last = p; flushEraser(d); } }
+  else if (d.tool === 'eraser') { const l = d.last || d.p0; if (Math.hypot(p.x - l.x, p.y - l.y) >= state.brush / 2) eraserStamp(d, p); else d.rects = [brushRect(p)]; flushEraser(d); }
 });
 specC.addEventListener('pointerleave', () => { state.pghost = null; });
 specC.addEventListener('pointerup', e => {

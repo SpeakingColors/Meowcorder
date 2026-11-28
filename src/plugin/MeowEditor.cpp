@@ -6,6 +6,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <memory>
 
 using juce::Colour; using juce::Graphics; using juce::String;
 
@@ -297,7 +298,8 @@ struct Display : juce::Component, juce::SettableTooltipClient
         if (key != specKey)
         {
             specKey = key; const size_t from = (size_t) vStart, to = std::min(n, (size_t) (vStart + vLen)); const int fftSize = 1024;
-            const size_t hop = std::max<size_t>(64, (to - from) / (size_t) std::max(1, w)); const mc::Spectrogram sp = mc::spectrogram(a, from, to, fftSize, (int) hop);
+            // every picture column is one transform centred on the time of that column, so the picture lines up with the mouse at any zoom
+            const mc::Spectrogram sp = mc::spectrogramCols(a, (double) from, (double) to, std::max(1, w), fftSize);
             spec = juce::Image(juce::Image::ARGB, std::max(1, w), std::max(1, h), true);
             if (sp.frames > 0 && sp.bins > 0)
             {
@@ -305,13 +307,16 @@ struct Display : juce::Component, juce::SettableTooltipClient
                 // so a low tone and a small edit down there are drawn where they are
                 const double sr = (double) a.sr, span = (double) (to - from), from0 = (double) from;
                 const int lowCols = std::max(1, std::min(w, 240)), vCols = std::max(1, std::min(w, 110));
-                const mc::Spectrogram lo = mc::spectrogramCols(a, from0, from0 + span, lowCols, 4096), vl = mc::spectrogramCols(a, from0, from0 + span, vCols, 16384);
+                // the long windows shrink when zoomed in (to about 96 and 192 picture columns of time), so a short edit down there still shows
+                auto p2 = [] (double v) { int n = 1024; while (n * 2 <= v) n *= 2; return n; }; const double fpp = span / (double) std::max(1, w);
+                const int LN = std::min(4096, p2(fpp * 96.0)), VN = std::min(16384, std::max(LN, p2(fpp * 192.0)));
+                const mc::Spectrogram lo = mc::spectrogramCols(a, from0, from0 + span, lowCols, LN), vl = mc::spectrogramCols(a, from0, from0 + span, vCols, VN);
                 for (int y = 0; y < h; ++y)
                 {
                     const double hz = hzAtY((float) y); const int bin = juce::jlimit(0, sp.bins - 1, (int) std::lround(hz / nyq() * (double) (sp.bins - 1)));
                     const bool useLo = hz < 900.0, useV = hz < 200.0; double bl = 0, tl = 0, kl = 0, bv = 0, tv = 0, kv = 0;
-                    if (useLo) { const double bf = hz / (sr / 4096.0); bl = std::min(4096 / 2 - 1.0, std::floor(bf)); tl = bf - bl; kl = juce::jlimit(0.0, 1.0, (hz - 400.0) / 500.0); }
-                    if (useV)  { const double bf = hz / (sr / 16384.0); bv = std::min(16384 / 2 - 1.0, std::floor(bf)); tv = bf - bv; kv = juce::jlimit(0.0, 1.0, (hz - 100.0) / 100.0); }
+                    if (useLo) { const double bf = hz / (sr / (double) LN); bl = std::min(LN / 2 - 1.0, std::floor(bf)); tl = bf - bl; kl = juce::jlimit(0.0, 1.0, (hz - 400.0) / 500.0); }
+                    if (useV)  { const double bf = hz / (sr / (double) VN); bv = std::min(VN / 2 - 1.0, std::floor(bf)); tv = bf - bv; kv = juce::jlimit(0.0, 1.0, (hz - 100.0) / 100.0); }
                     for (int x = 0; x < w; ++x)
                     {
                         const int fi = juce::jlimit(0, sp.frames - 1, (int) ((double) x / w * sp.frames)); float db = sp.at(fi, bin);
@@ -330,7 +335,7 @@ struct Display : juce::Component, juce::SettableTooltipClient
     enum Tool { Mouse, Select, Scissors, Cutter, Eraser, Copy, Paste, Amp, Pencil };
     int tool = Mouse, brush = 12; float ampDb = 6.f, penDb = -18.f; bool hasReg = false; mc::SpecRegion sreg;
     std::function<void(const String&)> onHint; std::function<void()> onToolChanged;
-    struct Drag { bool on = false, did = false, moved = false; juce::Point<float> p0, p, last; std::vector<mc::SpecRegion> rects, pending; double f0 = 0, pf = 0, phz = 0, pph = 0, pn = 0; juce::uint32 lastFlush = 0; } sd;
+    struct Drag { bool on = false, did = false, moved = false; juce::Point<float> p0, p, last; std::vector<mc::SpecRegion> rects, pending; double f0 = 0, pf = 0, phz = 0, pph = 0, pn = 0; juce::uint32 lastFlush = 0; std::shared_ptr<mc::EraseStroke> stroke; } sd;
     bool ghost = false; juce::Point<float> ghostP;
     static const char* toolHint(int t)
     {
@@ -353,7 +358,17 @@ struct Display : juce::Component, juce::SettableTooltipClient
     void flushEraser(bool force)
     {
         const auto now = juce::Time::getMillisecondCounter(); if (sd.pending.empty() || (!force && now - sd.lastFlush < 70)) return;
-        mc::spectralEdit(p.doc.audio, sd.pending, true, 0.f); sd.pending.clear(); sd.did = true; sd.lastFlush = now; p.changed(); repaint();
+        // one stroke is one cut made from the sound as it was when the stroke began, so many small stamps add up cleanly
+        if (! sd.stroke) { const auto* orig = p.doc.undoTopAudio(); if (orig == nullptr) { sd.pending.clear(); return; } sd.stroke = std::make_shared<mc::EraseStroke>(*orig, eraserRowOct()); }
+        if (sd.stroke->addAll(p.doc.audio, sd.pending)) sd.did = true;
+        sd.pending.clear(); sd.lastFlush = juce::Time::getMillisecondCounter(); p.changed(); repaint();
+    }
+    double eraserRowOct() const { return std::max(2.0, (double) brush / 4.0) * std::log2(nyq() / 20.0) / (double) std::max(1, specH() - 1); }
+    void eraserStamp(juce::Point<float> q)   // stamps from the last one to q, so a fast stroke has no gaps
+    {
+        const auto l = sd.last == juce::Point<float>() ? q : sd.last; const int n = std::max(1, (int) std::ceil(l.getDistanceFrom(q) / ((float) brush * 0.5f)));
+        for (int i = 1; i <= n; ++i) sd.pending.push_back(brushRect(l + (q - l) * ((float) i / (float) n)));
+        sd.rects = { brushRect(q) }; sd.last = q;
     }
     void penBump(bool force) { const auto now = juce::Time::getMillisecondCounter(); if (force || now - sd.lastFlush > 70) { sd.lastFlush = now; p.changed(); repaint(); } }
     void penTail() { if (sd.pn > 0) { mc::pencilTone(p.doc.audio, sd.pf, sd.pf + penFade(), sd.phz, sd.phz, penAmp(), sd.pph, 0, penFade()); sd.did = true; } }
@@ -361,14 +376,14 @@ struct Display : juce::Component, juce::SettableTooltipClient
     void specDown(const juce::MouseEvent& e)
     {
         if (frames() == 0) return; sd = Drag(); sd.on = true; sd.p0 = sd.p = sp(e); sd.f0 = frAtX(sp(e).x);
-        if (tool == Eraser) { p.stopPlay(); p.doc.beginEdit("Spectral eraser"); const auto r = brushRect(sp(e)); sd.rects = { r }; sd.pending = { r }; flushEraser(true); }
+        if (tool == Eraser) { p.stopPlay(); p.doc.beginEdit("Spectral eraser"); eraserStamp(sp(e)); flushEraser(true); }
         if (tool == Pencil) { p.stopPlay(); p.doc.beginEdit("Pencil (spectral)"); sd.pf = frAtX(sp(e).x); sd.phz = hzAtY(sp(e).y); sd.pph = 0; sd.pn = 0; }
         repaint();
     }
     void specDrag(const juce::MouseEvent& e)
     {
         sd.p = sp(e);
-        if (tool == Eraser) { const auto l = sd.last == juce::Point<float>() ? sd.p0 : sd.last; if (l.getDistanceFrom(sd.p) >= (float) brush * 0.5f) { const auto r = brushRect(sd.p); sd.rects = { r }; sd.pending.push_back(r); sd.last = sd.p; flushEraser(false); } }
+        if (tool == Eraser) { const auto l = sd.last == juce::Point<float>() ? sd.p0 : sd.last; if (l.getDistanceFrom(sd.p) >= (float) brush * 0.5f) eraserStamp(sd.p); else sd.rects = { brushRect(sd.p) }; flushEraser(false); }
         else if (tool == Pencil)
         {
             const double f = frAtX(sd.p.x), hz = hzAtY(sd.p.y), fpp = vLen / (double) std::max(1, getWidth());
@@ -712,10 +727,10 @@ struct MeowEditor::Impl
             auto* b = sTools.add(new IconButton(ic[i])); b->setTooltip(String(nm[i]) + " (Shift+" + String(i + 1) + "). " + display.toolHint(i)); b->onClick = [this, i] { display.setTool(i); }; c.addChildComponent(b);
         }
         int id = 1; for (int v : { -24, -12, -6, -3, 3, 6, 12 }) ampCb.addItem("Amp " + String(v > 0 ? "+" : "") + String(v) + " dB", id++);
-        id = 1; for (int v : { -36, -24, -18, -12, -6 }) penCb.addItem("Pen " + String(v) + " dB", id++);
-        brushCb.addItem("Small", 1); brushCb.addItem("Medium", 2); brushCb.addItem("Large", 3);
+        id = 1; for (int v : { -36, -24, -18, -12, -6 }) penCb.addItem("Pencil " + String(v) + " dB", id++);
+        brushCb.addItem("Eraser: small", 1); brushCb.addItem("Eraser: medium", 2); brushCb.addItem("Eraser: large", 3);
         ampCb.setSelectedId(6, juce::dontSendNotification); penCb.setSelectedId(3, juce::dontSendNotification); brushCb.setSelectedId(2, juce::dontSendNotification);
-        ampCb.setTooltip("Level change the Amp tool applies to the box."); penCb.setTooltip("Level of the tone the Pencil draws."); brushCb.setTooltip("Size of the Eraser brush.");
+        ampCb.setTooltip("Level change the Amp tool applies to the box."); penCb.setTooltip("Level of the tone the Pencil draws. It has nothing to do with the Eraser: the Eraser always removes everything under the brush."); brushCb.setTooltip("Size of the Eraser brush. The Eraser removes everything under the brush in one pass.");
         const int ampV[] = { -24, -12, -6, -3, 3, 6, 12 }, penV[] = { -36, -24, -18, -12, -6 }, brV[] = { 6, 12, 24 };
         ampCb.onChange = [this, ampV] { display.ampDb = (float) ampV[ampCb.getSelectedId() - 1]; }; penCb.onChange = [this, penV] { display.penDb = (float) penV[penCb.getSelectedId() - 1]; }; brushCb.onChange = [this, brV] { display.brush = brV[brushCb.getSelectedId() - 1]; };
         for (auto* cb : { &ampCb, &penCb, &brushCb }) c.addChildComponent(*cb);
@@ -1069,7 +1084,7 @@ struct MeowEditor::Impl
         monitor.setBounds(x + 10, 244, 30, 30);
         readout.setBounds(14, 282, 1010, 20); chCh.setBounds(14, 308, 78, 20); chSr.setBounds(96, 308, 96, 20); chBit.setBounds(196, 308, 128, 20); chUnit.setBounds(328, 308, 110, 20); chTempo.setBounds(442, 308, 108, 20); chSync.setBounds(554, 308, 70, 20); toolHintL.setBounds(664, 300, 360, 30);
         viewW.setBounds(62, 332, 96, 26); viewS.setBounds(162, 332, 96, 26); viewP.setBounds(262, 332, 96, 26); vComb.setBounds(364, 330, 30, 30); layoutB.setBounds(398, 332, 80, 26); frontB.setBounds(482, 332, 150, 26); vPen.setBounds(640, 330, 30, 30);
-        { int tx = 14; for (auto* b : sTools) { b->setBounds(tx, 366, 30, 30); tx += 33; } ampCb.setBounds(tx + 6, 368, 112, 26); penCb.setBounds(tx + 124, 368, 112, 26); brushCb.setBounds(tx + 242, 368, 130, 26); }
+        { int tx = 14; for (auto* b : sTools) { b->setBounds(tx, 366, 30, 30); tx += 33; } ampCb.setBounds(tx + 6, 368, 112, 26); penCb.setBounds(tx + 124, 368, 124, 26); brushCb.setBounds(tx + 254, 368, 142, 26); }
         { const int py = specShown() ? 400 : 368; snapAllB.setBounds(14, py, 190, 26); fFollow.setBounds(212, py, 130, 26); fKeep.setBounds(346, py, 130, 26); dragCb.setBounds(484, py, 170, 26); }
         { const int dy = toolRow ? (specShown() && pitchShown() ? 434 : 402) : 364; display.setBounds(14, dy, 1010, 704 - dy); } overview.setBounds(14, 708, 1010, 36); live.setBounds(640, 222, 384, 20);
         inM.setBounds(1036, 92, 52, 652); outM.setBounds(1088, 92, 52, 652); drag.setBounds(940, 756, 186, 30);

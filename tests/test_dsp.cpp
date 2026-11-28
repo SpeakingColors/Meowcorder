@@ -135,6 +135,27 @@ static void testSmallEraser()
     CHECK (std::fabs (band (b, 600, 800) - band (a, 600, 800)) < 2.0);
     CHECK (std::fabs (band (b, 1800, 2200) - band (a, 1800, 2200)) < 2.0);
 }
+static void testEraseStroke()
+{
+    // A stroke of many tiny stamps (10 ms each, like a zoomed in eraser) must add up to one clean cut: the band goes down by 25 dB or more
+    // in one pass, the sound next to the band stays within 1 dB, and nothing changes away from the stroke in time.
+    Audio a; a.sr = 44100; a.ch[0].assign (88200, 0.f); a.ch[1].assign (88200, 0.f); unsigned r = 7;
+    for (size_t i = 0; i < a.frames(); ++i) { r = r * 1664525u + 1013904223u; const float v = ((float) (r >> 8) / 16777216.f - 0.5f) * 0.2f; a.ch[0][i] = a.ch[1][i] = v; }
+    auto band = [] (const Audio& x, double f0, double f1) { double e = 0; for (double f = f0; f <= f1; f += (f1 - f0) / 16) { double re = 0, im = 0; for (long i = 36000; i < 52000; ++i) { const double h = 0.5 - 0.5 * std::cos (2 * kPiD * (double) (i - 36000) / 16000.0), w = 2 * kPiD * f * (double) i / x.sr; re += h * x.ch[0][(size_t) i] * std::cos (w); im += h * x.ch[0][(size_t) i] * std::sin (w); } e += re * re + im * im; } return 10 * std::log10 (e + 1e-12); };
+    for (double fc : { 90.0, 700.0, 5000.0 })
+    {
+        std::vector<SpecRegion> st; for (long c = 30000; c <= 58000; c += 110) st.push_back ({ (double) c - 220, (double) c + 220, fc / 1.2, fc * 1.2 });
+        Audio b = a; EraseStroke es (a, 1.0 / 24.0);
+        for (size_t i = 0; i < st.size(); i += 9) { std::vector<SpecRegion> part (st.begin() + (std::ptrdiff_t) i, st.begin() + (std::ptrdiff_t) std::min (st.size(), i + 9)); CHECK (es.addAll (b, part)); }
+        CHECK (finite (b));
+        CHECK (band (b, fc / 1.1, fc * 1.1) < band (a, fc / 1.1, fc * 1.1) - 25.0);
+        CHECK (std::fabs (band (b, fc * 1.5, fc * 2.2) - band (a, fc * 1.5, fc * 2.2)) < 1.0);
+        CHECK (std::fabs (band (b, fc / 2.2, fc / 1.5) - band (a, fc / 2.2, fc / 1.5)) < 1.0);
+        double far = 0; for (size_t i = 0; i < a.frames(); ++i) if (i < 20000 || i > 68000) far = std::max (far, (double) std::fabs (b.ch[0][i] - a.ch[0][i])); CHECK (far == 0.0);
+        // the old way (each stamp cut out of the already erased sound) for comparison: the stroke must be clearly deeper at the low end
+        if (fc < 100) { Audio o = a; for (const auto& q : st) spectralEdit (o, { q }, true, 0.f); CHECK (band (b, fc / 1.1, fc * 1.1) < band (o, fc / 1.1, fc * 1.1) - 10.0); }
+    }
+}
 static void testDriveAlias()
 {
     // A 5 kHz tone through full Drive: the harmonics that fold back (13 kHz and 3 kHz here) must stay 60 dB under the tone. Without oversampling they sit near -17 dB.
@@ -159,6 +180,6 @@ static void testHitsAndSplice()
 
 int main()
 {
-    testResample(); testStretchAndPitch(); testWarp(); testSpectral(); testDetect(); testFormat(); testPencil(); testHistory(); testHitsAndSplice(); testSmallEraser(); testDriveAlias();
+    testResample(); testStretchAndPitch(); testWarp(); testSpectral(); testDetect(); testFormat(); testPencil(); testHistory(); testHitsAndSplice(); testSmallEraser(); testEraseStroke(); testDriveAlias();
     std::printf ("%d checks, %d failed\n", checks, failed); return failed ? 1 : 0;
 }
