@@ -25,8 +25,8 @@ Call Stack (most recent call first):
   CMakeLists.txt:28 (juce_add_plugin)
 
 
--- Configuring done (155.9s)
--- Generating done (0.2s)
+-- Configuring done (116.3s)
+-- Generating done (0.1s)
 CMake Warning (unused-cli):
   Manually-specified variables were not used by the project:
 
@@ -93,13 +93,13 @@ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025
   test_dsp.vcxproj -> D:\a\Meowcorder\Meowcorder\build\Release\test_dsp.exe
 Test project D:/a/Meowcorder/Meowcorder/build
     Start 1: core
-1/2 Test #1: core .............................   Passed    0.23 sec
+1/2 Test #1: core .............................   Passed    0.18 sec
     Start 2: dsp
-2/2 Test #2: dsp ..............................   Passed    1.31 sec
+2/2 Test #2: dsp ..............................   Passed    4.99 sec
 
 100% tests passed out of 2
 
-Total Test time (real) =   1.58 sec
+Total Test time (real) =   5.21 sec
 MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
 
   Checking File Globs
@@ -113,7 +113,7 @@ MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
   -- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
   -- Detecting CXX compile features
   -- Detecting CXX compile features - done
-  -- Configuring done (2.2s)
+  -- Configuring done (1.5s)
   -- Generating done (0.0s)
   -- Build files have been written to: D:/a/Meowcorder/Meowcorder/build/vst3_helpers/Meowcorder
   MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
@@ -127,8 +127,8 @@ MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
   Building Custom Rule D:/a/Meowcorder/Meowcorder/build/_deps/cat_ui-src/CMakeLists.txt
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\_deps\cat_ui-build\cat_ui.vcxproj]
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\_deps\cat_ui-build\cat_ui.vcxproj]
-cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\_deps\cat_ui-build\cat_ui.vcxproj]
   CatLookAndFeel.cpp
+cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\_deps\cat_ui-build\cat_ui.vcxproj]
   CatFrame.cpp
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\_deps\cat_ui-build\cat_ui.vcxproj]
   juce_gui_basics.cpp
@@ -151,8 +151,8 @@ cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder.vcxproj]
   MeowProcessor.cpp
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder.vcxproj]
-  MeowEditor.cpp
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder.vcxproj]
+  MeowEditor.cpp
   juce_audio_processors.cpp
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder.vcxproj]
   juce_gui_extra.cpp
@@ -185,8 +185,8 @@ cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder
   Building Custom Rule D:/a/Meowcorder/Meowcorder/CMakeLists.txt
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_VST3.vcxproj]
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_VST3.vcxproj]
-cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_VST3.vcxproj]
   juce_audio_plugin_client_AAX.cpp
+cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_VST3.vcxproj]
   juce_audio_plugin_client_AAX_utils.cpp
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_VST3.vcxproj]
   juce_audio_plugin_client_ARA.cpp
@@ -201,13 +201,13 @@ cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder
   removing moduleinfo.json
   creating D:/a/Meowcorder/Meowcorder/build/Meowcorder_artefacts/Release/VST3/Meowcorder.vst3/Contents/Resources/moduleinfo.json
   Building Custom Rule D:/a/Meowcorder/Meowcorder/CMakeLists.txt
-  test_core.vcxproj -> D:\a\Meowcorder\Meowcorder\build\Release\test_core.exe
   test_dsp.vcxproj -> D:\a\Meowcorder\Meowcorder\build\Release\test_dsp.exe
-cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_Standalone.vcxproj]
+  test_core.vcxproj -> D:\a\Meowcorder\Meowcorder\build\Release\test_core.exe
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_Standalone.vcxproj]
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_Standalone.vcxproj]
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_Standalone.vcxproj]
   juce_audio_plugin_client_AAX.cpp
+cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_Standalone.vcxproj]
   juce_audio_plugin_client_AAX_utils.cpp
 cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder\Meowcorder\build\Meowcorder_Standalone.vcxproj]
   juce_audio_plugin_client_ARA.cpp
@@ -219,7 +219,7 @@ cl : command line  warning D9002: ignoring unknown option '-g1' [D:\a\Meowcorder
   Meowcorder_Standalone.vcxproj -> D:\a\Meowcorder\Meowcorder\build\Meowcorder_artefacts\Release\Standalone\Meowcorder.exe
   Building Custom Rule D:/a/Meowcorder/Meowcorder/CMakeLists.txt
 Started validating: D:\a\Meowcorder\Meowcorder\build\Meowcorder_artefacts\Release\VST3\Meowcorder.vst3
-Random seed: 0x5a72ffe
+Random seed: 0x51a2207
 Validation started
 Strictness level: 5
 -----------------------------------------------------------------
