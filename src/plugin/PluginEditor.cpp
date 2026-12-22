@@ -2,6 +2,7 @@
 #include "Layout.h"
 #include "Studio87Link.h"
 #include "Icons.h"
+#include "Wood.h"
 #include <BinaryData.h>
 #include <functional>
 #include <map>
@@ -859,11 +860,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (kGround);
-        for (int side = 0; side < 2; ++side)
-        {
-            const int x = side ? layout::kW - 27 : 0; juce::ColourGradient wood (juce::Colour (0xff3d2210), (float) x, 0, juce::Colour (0xff5a3419), (float) x + 27.f, 0, false); wood.addColour (0.4, juce::Colour (0xff7b4a26));
-            g.setGradientFill (wood); g.fillRect (x, 0, 27, layout::kH); g.setColour (juce::Colours::black.withAlpha (0.14f)); for (int k = 2; k < 27; k += 4) g.drawVerticalLine (x + k, 0.f, (float) layout::kH);
-        }
+        catui::paintWalnut (g, { 0, 0, 27, layout::kH }, true); catui::paintWalnut (g, { layout::kW - 27, 0, 27, layout::kH }, false);
         auto panel = [&] (int x, int y, int w, int h) { g.setColour (kPanel); g.fillRoundedRectangle ((float) x, (float) y, (float) w, (float) h, 4.f); g.setColour (kLine); g.drawRoundedRectangle ((float) x + 0.5f, (float) y + 0.5f, (float) w - 1.f, (float) h - 1.f, 4.f, 1.f); };
         panel (39, 64, 1183, 155); panel (39, 266, 1183, 592); panel (1231, 64, 111, 807 + 0);
         // header
