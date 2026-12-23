@@ -68,5 +68,11 @@ Installers are not built yet; they come with the first plugin release (Windows i
 - Files: WAV in at 8, 16, 24 and 32 bit (integer and float), WAV out at 8, 16, 24 and 32 bit float.
 - Meowcorder collects nothing and makes no network calls.
 
+## About and updates
+- The About Meowcorder window has two buttons for updates and the source code.
+- Open Studio 87 Gear Updater: opens Studio 87 Gear Updater to check this plugin for updates. Nothing is sent anywhere. If it is not installed, the GitHub page opens instead and a one-line note tells you so.
+- Open on GitHub: opens this plugin's home page on GitHub in your browser. Nothing is sent by the plugin.
+- Get Studio 87 Gear Updater from github.com/SpeakingColors/gearupdater/releases.
+
 ## Support
 Free and open source. If you like it, you can support it on Ko-fi at ko-fi.com/studio87. Nothing is locked and nothing is collected.

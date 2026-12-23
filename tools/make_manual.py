@@ -124,7 +124,7 @@ story.append(Paragraph('Keyboard shortcuts', ParagraphStyle('ks', parent=H2, tex
 for m in tour['keys']:
     story.append(KeepTogether([Paragraph(m['menu'], ParagraphStyle('mh', parent=B, fontName='Helvetica-Bold', textColor=col(MENUCOL.get(m['menu'], 'pink')), fontSize=11, spaceBefore=6, spaceAfter=3)), table(m['rows'], [W - 40 * mm, 40 * mm], ['Action', 'Shortcut'], MENUCOL.get(m['menu'], 'pink'))]))
 story.append(PageBreak())
-for k in ['Install', 'Under the hood', 'Support']:
+for k in ['Install', 'Under the hood', 'About and updates', 'Support']:
     story += [h1(k)] + block(S[k])
 SimpleDocTemplate(OUT, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm, title='Meowcorder manual', author='Studio 87').build(story, onFirstPage=cover, onLaterPages=footer)
 print('wrote', OUT)
